@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.astro/
+.cache/
+data/
+.env
+.wrangler/
+CLAUDE.md
+設計_*.md
+session_bridge_*.md
+brief_*.md
+placeholder/

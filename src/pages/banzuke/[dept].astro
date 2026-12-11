@@ -1,0 +1,39 @@
+---
+// 部門別の今日の番付（100位まで・企画・素人は200位まで）
+import Base from '../../layouts/Base.astro';
+import RankTable, { type Row } from '../../components/RankTable.astro';
+import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, workOf, moveOf, stats, jpDate, mdJp, weekday, type Dept } from '../../lib/model';
+
+export function getStaticPaths() {
+  return DEPTS.map((dept) => ({ params: { dept } }));
+}
+const dept = Astro.params.dept as Dept;
+const list = daily[latestDay][dept];
+const rows: Row[] = list.map((cid, i) => {
+  const stat = stats[cid]?.depts[dept];
+  return {
+    rank: i + 1,
+    work: workOf(cid)!,
+    move: moveOf(cid, dept, i + 1),
+    stats: [
+      { label: '最高位', value: `<b>${stat?.best?.rank ?? i + 1}</b>位` },
+      { label: '番付入り', value: `${stat?.days ?? 1}日` },
+      { label: '初登場', value: stat?.first ? `${Number(stat.first.day.slice(5, 7))}/${Number(stat.first.day.slice(8))}・${stat.first.rank}位` : '' },
+    ],
+  };
+});
+const others = DEPTS.filter((d) => d !== dept);
+const top = workOf(list[0]);
+---
+<Base title={`${DEPT_NAME[dept]} 番付（${mdJp(latestDay)}）FANZA人気順の${DEPTH[dept]}位まで`} description={`${jpDate(latestDay)}の${DEPT_NAME[dept]}番付（${DEPT_NOTE[dept]}）。FANZAの人気順を部門の中で並べ直した${DEPTH[dept]}位まで。前日比・最高位・番付入りの日数・初登場の日と順位を毎日記録しています。1位は${top?.code}。`} crumbs={[{ name: `${DEPT_NAME[dept]} 番付` }]} pageType="番付">
+  <h1>{DEPT_NAME[dept]} 番付｜{jpDate(latestDay)}（{weekday(latestDay)}）</h1>
+  <p class="lead">{DEPT_NOTE[dept]}を、FANZAの人気順で並べ直した{DEPTH[dept]}位まで。{prevDay && `前日比は${mdJp(prevDay)}の記録との比較です。`}NEW＝この部門の番付に初めて入った作品、再＝前の記録の日には番付の外にいた作品。</p>
+  <nav class="tabs" aria-label="部門">
+    {DEPTS.map((d) => <a href={`/banzuke/${d}`} aria-current={d === dept ? 'page' : undefined}>{DEPT_NAME[d]}</a>)}
+  </nav>
+  <section class="section">
+    <h2>{DEPT_NAME[dept]} 番付<small>{list.length}位まで</small></h2>
+    <RankTable rows={rows} />
+  </section>
+  <p class="note">ほかの部門：{others.map((d, i) => <>{i > 0 && '・'}<a href={`/banzuke/${d}`}>{DEPT_NAME[d]}</a></>)}。集計の方法は<a href="/method">番付の決め方</a>。</p>
+</Base>

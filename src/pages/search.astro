@@ -1,0 +1,11 @@
+---
+// 品番の形でない入力のときの案内（noindex）
+import Base from '../layouts/Base.astro';
+---
+<Base title="品番で探す" description="品番から作品の番付の成績を探す方法。" noindex crumbs={[{ name: '品番で探す' }]} pageType="入口ほか">
+  <div class="prose">
+    <h1 style="margin-top:0">品番で探す</h1>
+    <p>上の検索窓に品番（例 <code>SSIS-001</code>・<code>ssis001</code>）を入れると、その作品の番付の成績のページを開きます。作品名や女優名での検索はできません。</p>
+    <p>番付に一度も入っていない作品はページがありません（<a href="/method">番付の決め方</a>）。</p>
+  </div>
+</Base>

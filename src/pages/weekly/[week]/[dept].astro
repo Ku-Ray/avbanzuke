@@ -1,0 +1,43 @@
+---
+// 週間番付（発表済みの週だけ）。今週・先週・在位週数・最高位・NEW／再登場
+import Base from '../../../layouts/Base.astro';
+import RankTable, { type Row } from '../../../components/RankTable.astro';
+import { DEPTS, DEPT_NAME, DEPT_NOTE, weekly, weeklyIds, workOf, jpDate, mdJp, weekLabel, weekPath, type Dept } from '../../../lib/model';
+
+export function getStaticPaths() {
+  return weeklyIds.flatMap((week) => DEPTS.map((dept) => ({ params: { week, dept } })));
+}
+const { week: id, dept } = Astro.params as { week: string; dept: Dept };
+const week = weekly[id];
+const index = weeklyIds.indexOf(id);
+const prevId = index > 0 ? weeklyIds[index - 1] : undefined;
+const nextId = index < weeklyIds.length - 1 ? weeklyIds[index + 1] : undefined;
+const rows: Row[] = (week.depts[dept] ?? []).map((row) => ({
+  rank: row.rank,
+  work: workOf(row.cid)!,
+  prev: row.isNew ? 'NEW' : row.reentry ? '再' : row.prev ? `${row.prev}位` : '',
+  stats: [
+    { label: '点数', value: `<b>${row.points}</b>` },
+    { label: '在位', value: `${row.weeks}週` },
+    { label: '最高位', value: `${row.best}位` },
+    { label: '番付入り', value: `${row.days}日` },
+  ],
+})).filter((row) => row.work);
+const top = rows[0]?.work;
+---
+<Base title={`週間${DEPT_NAME[dept]}番付 ${weekLabel(week)}`} description={`${weekLabel(week)}の週間${DEPT_NAME[dept]}番付（${DEPT_NOTE[dept]}）。7日間のFANZA人気順を点数にして足し上げた100位まで。1位は${top?.code}。先週の順位・在位週数・最高位つき。`} crumbs={[{ name: '週間番付', path: '/weekly' }, { name: `${weekLabel(week)} ${DEPT_NAME[dept]}` }]} pageType="週間">
+  <h1>週間{DEPT_NAME[dept]}番付｜{weekLabel(week)}</h1>
+  <p class="lead">{DEPT_NOTE[dept]}の、{weekLabel(week)}の{week.days.length}日分の記録から。{mdJp(week.published)}発表。点数＝毎日の部門の中の順位を 1位＝100点〜100位＝1点 にして足したもの。NEW＝この部門の週間番付に初めて入った作品。</p>
+  <nav class="tabs" aria-label="部門">
+    {DEPTS.map((d) => <a href={weekPath(id, d)} aria-current={d === dept ? 'page' : undefined}>{DEPT_NAME[d]}</a>)}
+  </nav>
+  <section class="section">
+    <h2>{weekLabel(week)}<small>{DEPT_NAME[dept]}・100位まで</small></h2>
+    <RankTable rows={rows} moveLabel="先週" />
+  </section>
+  <p class="note">
+    {prevId && <a href={weekPath(prevId, dept)}>← 前の週（{weekLabel(weekly[prevId])}）</a>}
+    {nextId && <> <a href={weekPath(nextId, dept)}>次の週（{weekLabel(weekly[nextId])}）→</a></>}
+    {' '}記録した日：{week.days.map((d) => mdJp(d)).join('・')}。<a href="/method">番付の決め方</a>。
+  </p>
+</Base>

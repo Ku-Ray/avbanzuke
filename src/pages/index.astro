@@ -1,0 +1,58 @@
+---
+// トップ＝今日の番付：5部門の上位10・前日比・NEW。週間番付の発表（または最初の発表の案内）・今週発売の作品の順位
+import Base from '../layouts/Base.astro';
+import RankTable, { type Row } from '../components/RankTable.astro';
+import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
+
+const rowsOf = (dept: Dept, n: number): Row[] =>
+  daily[latestDay][dept].slice(0, n).map((cid, i) => ({
+    rank: i + 1,
+    work: workOf(cid)!,
+    move: moveOf(cid, dept, i + 1),
+    stats: [{ label: '最高位', value: `${stats[cid]?.depts[dept]?.best?.rank ?? i + 1}位` }],
+  }));
+const lastWeek = weeklyIds.length ? weekly[weeklyIds.at(-1)!] : undefined;
+const newCount = DEPTS.reduce((sum, dept) => sum + daily[latestDay][dept].filter((cid, i) => moveOf(cid, dept, i + 1).kind === 'new').length, 0);
+const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay].sogo.indexOf(cid) + 1, work: workOf(cid)!, stats: [{ label: '発売日', value: `${mdJp(workOf(cid)!.date)}（${weekday(workOf(cid)!.date)}）` }] })).filter((row) => row.rank > 0 && row.work?.hasPage).slice(0, 10);
+---
+<Base title="今日の番付" description={`${jpDate(latestDay)}のFANZA人気順から作った、総合・予約・新作・企画・素人・VRの5部門の番付。前日からの上がり下がり、初登場、作品ごとの最高位と順位の推移を毎日記録しています。`} pageType="トップ">
+  <section class="hero">
+    <h1>AV番付｜{jpDate(latestDay)}（{weekday(latestDay)}）の番付</h1>
+    <p>FANZAの人気順を毎日記録して、5つの部門の番付にしています。作品ごとの初登場・最高位・順位の推移は、作品名から見られます。</p>
+    <div class="hero__stats">
+      <span><b>{rankDays.length}</b>日分の記録（{mdJp(rankDays[0])}から）</span>
+      <span><b>{works.length.toLocaleString()}</b>作品が番付入り</span>
+      <span><b>{newCount}</b>作品が今日の初登場</span>
+      <span><b>{totals[latestDay].toLocaleString()}</b>作品の中の順位</span>
+    </div>
+  </section>
+
+  {lastWeek ? (
+    <div class="announce">
+      <b>週間番付（{weekLabel(lastWeek)}）を発表しました。</b> 総合1位は「{workOf(lastWeek.depts.sogo[0].cid)?.title}」。
+      <a href={weekPath(lastWeek.id)}>週間番付を見る →</a>
+    </div>
+  ) : (
+    <div class="announce">
+      <b>最初の週間番付は {mdJp(addDays(currentWeek.sunday, 1))}（月）に発表します。</b>
+      {weekLabel(currentWeek)}の毎日の順位を点数にして足し上げます（<a href="/method">番付の決め方</a>）。いま{currentWeek.days.length}日分を集計中です。
+    </div>
+  )}
+
+  <div class="dept-grid">
+    {DEPTS.map((dept) => (
+      <section class="section">
+        <h2>{DEPT_NAME[dept]} 番付<small>{DEPT_NOTE[dept]}・上位10</small></h2>
+        <RankTable rows={rowsOf(dept, 10)} />
+        <p class="more"><a href={`/banzuke/${dept}`}>{DEPT_NAME[dept]}の{DEPTH[dept]}位まで見る →</a></p>
+      </section>
+    ))}
+    {releaseRows.length > 0 && (
+      <section class="section">
+        <h2>今週発売の作品<small>{weekLabel(currentWeek)}・総合の順位</small></h2>
+        <RankTable rows={releaseRows} moveLabel="" rankLabel="総合" />
+      </section>
+    )}
+  </div>
+  <p class="note">元のデータは FANZA の作品の人気順（{jpDate(latestDay)}に記録）{prevDay && `。前日比は${mdJp(prevDay)}の記録との比較`}です。売上の順位ではありません。集計の方法は<a href="/method">番付の決め方</a>に書いています。</p>
+</Base>

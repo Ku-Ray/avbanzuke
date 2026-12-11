@@ -1,0 +1,16 @@
+// Cloudflare Workers：静的アセット（dist）＋ /api/* だけ src/worker.js（削除・訂正の依頼を KV に保存）
+// run_worker_first を /api/* だけにしているので、ほかのページはスクリプトを通らない（無料・上限なし）
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "avbanzuke",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "kv_namespaces": [{ "binding": "REQUESTS", "id": "69e2014fe9e9494684f163a64507a49d" }]
+}

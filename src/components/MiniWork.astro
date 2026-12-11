@@ -1,0 +1,15 @@
+---
+// 作品の小さいカード（同じ女優・同じレーベルの番付入り作品）。成績の一言を添える
+import { workPath, thumbOf, type Work } from '../lib/model';
+
+interface Props { work: Work; stat: string }
+const { work, stat } = Astro.props as Props;
+---
+<li class="mini">
+  <a href={workPath(work)} tabindex="-1" aria-hidden="true"><img src={thumbOf(work)} alt="" width="52" height="71" loading="lazy" decoding="async" /></a>
+  <div class="mini__body">
+    <a class="mini__title" href={workPath(work)}>{work.title}</a>
+    <div><span class="muted">{work.code}・{work.date.replaceAll('-', '/')} 発売</span></div>
+    <div class="mini__stat">{stat}</div>
+  </div>
+</li>

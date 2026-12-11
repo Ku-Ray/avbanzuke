@@ -1,0 +1,17 @@
+{
+  "name": "avbanzuke",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare-data": "node scripts/prepare.mjs",
+    "build": "node scripts/prepare.mjs && node scripts/lint-src.mjs && astro build && node scripts/check.mjs && node scripts/sitemap.mjs && node scripts/lint-dist.mjs",
+    "preview": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "astro": "7.4.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

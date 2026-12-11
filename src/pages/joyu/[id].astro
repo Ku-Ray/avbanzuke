@@ -1,0 +1,61 @@
+---
+// 女優の番付成績（番付入りの作品が2本以上）：作品ごとの成績の表・予約中の作品
+import Base from '../../layouts/Base.astro';
+import RankTable, { type Row } from '../../components/RankTable.astro';
+import { actresses, actressProfiles, headline, DEPT_NAME, isUpcoming, jpDate, mdJp, md, latestDay, type Actress } from '../../lib/model';
+
+export function getStaticPaths() {
+  return actresses.map((actress) => ({ params: { id: actress.id }, props: { actress } }));
+}
+const { actress } = Astro.props as { actress: Actress };
+const profile = actressProfiles[actress.id];
+const scored = actress.works.map((work) => ({ work, h: headline(work.cid)! })).filter((e) => e.h?.stat.best);
+scored.sort((a, b) => a.h.stat.best!.rank - b.h.stat.best!.rank || b.h.stat.days - a.h.stat.days);
+const best = scored[0];
+const totalDays = scored.reduce((sum, e) => sum + e.h.stat.days, 0);
+const todayIn = scored.filter((e) => e.h.stat.today).length;
+const upcoming = scored.filter((e) => isUpcoming(e.work)).sort((a, b) => a.work.date.localeCompare(b.work.date));
+const toRow = (e: (typeof scored)[number], i: number): Row => ({
+  rank: i + 1,
+  work: e.work,
+  stats: [
+    { label: '最高位', value: `<b>${e.h.stat.best!.rank}</b>位<span class="muted">（${DEPT_NAME[e.h.dept]}）</span>` },
+    { label: '最高位の日', value: md(e.h.stat.best!.day) },
+    { label: '番付入り', value: `${e.h.stat.days}日` },
+    { label: '今日', value: e.h.stat.today ? `${e.h.stat.today}位` : '－' },
+  ],
+});
+const measure = profile && [profile.height && `${profile.height}cm`, profile.bust && `B${profile.bust}${profile.cup ? `（${profile.cup}）` : ''}`, profile.waist && `W${profile.waist}`, profile.hip && `H${profile.hip}`].filter(Boolean).join('・');
+---
+<Base title={`${actress.name}の番付成績｜番付入り${scored.length}作品・最高${best.h.stat.best!.rank}位`} description={`${actress.name}の出演作のFANZA人気順の記録。番付入り${scored.length}作品、最高は${best.work.code}の${DEPT_NAME[best.h.dept]}${best.h.stat.best!.rank}位（${mdJp(best.h.stat.best!.day)}）。作品ごとの最高位・番付入りの日数${upcoming.length ? '・予約中の作品' : ''}。`} crumbs={[{ name: `${actress.name}の番付成績` }]} image={profile?.image} pageType="女優">
+  <div class="actress-head">
+    {profile?.image && <img src={profile.image} alt={actress.name} width="100" height="100" />}
+    <div>
+      <h1 style="margin:0">{actress.name}の番付成績</h1>
+      {actress.ruby && <div class="muted">{actress.ruby}</div>}
+      {measure && <div class="muted">{measure}</div>}
+    </div>
+  </div>
+  <section class="section">
+    <h2>まとめ<small>{mdJp(latestDay)}までの記録</small></h2>
+    <div class="score-grid">
+      <div class="score score--main"><div class="score__label">最高位</div><div class="score__value">{best.h.stat.best!.rank}<small>位</small></div><div class="score__sub">{best.work.code}・{DEPT_NAME[best.h.dept]}</div></div>
+      <div class="score"><div class="score__label">番付入りの作品</div><div class="score__value">{scored.length}<small>作品</small></div><div class="score__sub">今日の番付に{todayIn}作品</div></div>
+      <div class="score"><div class="score__label">番付入りの日数（合計）</div><div class="score__value">{totalDays}<small>日</small></div><div class="score__sub">作品ごとの日数の合計</div></div>
+      {upcoming.length > 0
+        ? <div class="score"><div class="score__label">予約中の作品</div><div class="score__value">{upcoming.length}<small>作品</small></div><div class="score__sub">番付入りの作品のうち</div></div>
+        : <div class="score"><div class="score__label">最高位の日</div><div class="score__value">{md(best.h.stat.best!.day)}</div><div class="score__sub">{best.work.code}</div></div>}
+    </div>
+  </section>
+  {upcoming.length > 0 && (
+    <section class="section">
+      <h2>予約中の作品の成績</h2>
+      <RankTable rows={upcoming.map((e, i) => toRow(e, i))} moveLabel="" rankLabel="" />
+    </section>
+  )}
+  <section class="section">
+    <h2>番付入りの作品<small>最高位の順</small></h2>
+    <RankTable rows={scored.map(toRow)} moveLabel="" rankLabel="" />
+    <p class="note">FANZAに出演者として記載のある作品のうち、どこかの部門の番付（100位まで・企画・素人は200位まで）に入った作品だけ。記録は{jpDate(latestDay)}まで。</p>
+  </section>
+</Base>

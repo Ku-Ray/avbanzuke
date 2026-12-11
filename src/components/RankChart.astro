@@ -1,0 +1,36 @@
+---
+// 毎日の総合順位のグラフ（自前の SVG・インライン）。縦は対数（1位が上）。記録の無い日は線を切る
+import { md, type WorkStat } from '../lib/model';
+
+interface Props { series: WorkStat['series'] }
+const { series } = Astro.props as Props;
+const W = 440, H = 220, L = 52, R = 14, T = 20, B = 26;
+const maxTotal = Math.max(...series.map((p) => p.total), 10);
+const yOf = (pos: number) => T + (Math.log10(pos) / Math.log10(maxTotal)) * (H - T - B);
+const xOf = (i: number) => (series.length === 1 ? L + (W - L - R) / 2 : L + (i / (series.length - 1)) * (W - L - R));
+const ticks = [1, 10, 100, 1000, 10000].filter((t) => t <= maxTotal);
+const segments: string[] = [];
+let current: string[] = [];
+series.forEach((p, i) => {
+  if (p.pos) current.push(`${xOf(i).toFixed(1)},${yOf(p.pos).toFixed(1)}`);
+  else if (current.length) { segments.push(current.join(' ')); current = []; }
+});
+if (current.length) segments.push(current.join(' '));
+const labelEvery = Math.max(1, Math.ceil(series.length / 8));
+const ranked = series.map((p, i) => ({ ...p, i })).filter((p) => p.pos);
+const best = ranked.length ? ranked.reduce((a, b) => (b.pos! < a.pos! ? b : a)) : undefined;
+const last = ranked.at(-1);
+---
+<svg class="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`毎日の総合順位の推移（${series[0]?.day}〜${series.at(-1)?.day}）`}>
+  {ticks.map((t) => (
+    <>
+      <line x1={L} x2={W - R} y1={yOf(t)} y2={yOf(t)} stroke="#e6e6e6" stroke-width="1" />
+      <text x={L - 6} y={yOf(t) + 4} text-anchor="end">{t.toLocaleString()}位</text>
+    </>
+  ))}
+  {series.map((p, i) => (i % labelEvery === 0 || i === series.length - 1) && <text x={xOf(i)} y={H - 8} text-anchor="middle">{md(p.day)}</text>)}
+  {segments.map((points) => <polyline points={points} fill="none" stroke="#e60033" stroke-width="2.5" stroke-linejoin="round" />)}
+  {ranked.map((p) => <circle cx={xOf(p.i)} cy={yOf(p.pos!)} r="3.5" fill="#e60033" />)}
+  {best && <text class="pt-label" x={Math.max(L + 40, Math.min(xOf(best.i), W - R - 40))} y={yOf(best.pos!) - 9} text-anchor="middle">最高 {best.pos!.toLocaleString()}位</text>}
+  {last && last !== best && <text class="pt-label" x={Math.max(L + 40, Math.min(xOf(last.i), W - R - 30))} y={yOf(last.pos!) + 18} text-anchor="middle">{last.pos!.toLocaleString()}位</text>}
+</svg>

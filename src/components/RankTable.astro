@@ -1,0 +1,54 @@
+---
+// 番付の表：順位・前日比（または先週）・作品・成績の数字。作品名は FANZA の表記のまま
+import { castText, workPath, thumbOf, type Work, type Move } from '../lib/model';
+
+export interface Row {
+  rank: number;
+  work: Work;
+  move?: Move; // 日の番付：前日比
+  prev?: string; // 週間：先週の順位など（文字）
+  stats: { label: string; value: string }[]; // 右の数字（最高位・日数など）
+}
+interface Props { rows: Row[]; moveLabel?: string; rankLabel?: string; compact?: boolean }
+const { rows, moveLabel = '前日比', rankLabel = '順位', compact = false } = Astro.props as Props;
+const statLabels = rows[0]?.stats.map((s) => s.label) ?? [];
+const moveText = (move?: Move) => {
+  if (!move) return '';
+  if (move.kind === 'up') return `↑${move.n}`;
+  if (move.kind === 'down') return `↓${move.n}`;
+  if (move.kind === 'same') return '→';
+  return '';
+};
+---
+<div class="table-scroll">
+  <table class="rank-table">
+    <thead>
+      <tr>
+        <th>{rankLabel}</th>
+        {moveLabel && <th class="rt-move">{moveLabel}</th>}
+        <th class="rt-img hide-sp"></th>
+        <th>作品</th>
+        {!compact && statLabels.map((label, i) => <th class={`rt-stat${i > 0 ? ' hide-sp' : ''}`}>{label}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => (
+        <tr>
+          <td class={`rt-rank${row.rank <= 3 ? ' is-top' : ''}`}>{row.rank}</td>
+          {moveLabel && <td class="rt-move">
+            {row.move?.kind === 'new' && <span class="badge badge--new">NEW</span>}
+            {row.move?.kind === 're' && <span class="badge badge--re">再</span>}
+            {row.move && ['up', 'down', 'same'].includes(row.move.kind) && <span class={`mv-${row.move.kind}`}>{moveText(row.move)}</span>}
+            {row.prev && <span class={row.prev === 'NEW' ? 'badge badge--new' : row.prev === '再' ? 'badge badge--re' : 'muted'}>{row.prev}</span>}
+          </td>}
+          <td class="rt-img hide-sp"><a href={workPath(row.work)} tabindex="-1" aria-hidden="true"><img src={thumbOf(row.work)} alt="" width="56" height="76" loading="lazy" decoding="async" /></a></td>
+          <td class="rt-work">
+            <a class="rt-title" href={workPath(row.work)}>{row.work.title}</a>
+            <div class="rt-meta"><span class="code">{row.work.code}</span>{castText(row.work)}{row.work.date > new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) && <> <span class="badge badge--pre">{Number(row.work.date.slice(5, 7))}/{Number(row.work.date.slice(8, 10))} 発売</span></>}</div>
+          </td>
+          {!compact && row.stats.map((s, i) => <td class={`rt-stat${i > 0 ? ' hide-sp' : ''}`} set:html={s.value} />)}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../site';
+import { rankDays, jpDate } from '../lib/model';
+---
+<Base title="このサイトについて" description="AV番付（avbanzuke.com）について。FANZAの人気順を個人が毎日記録して作っている非公式の番付で、FANZA（DMM）とは関係ありません。" crumbs={[{ name: 'このサイトについて' }]} pageType="入口ほか">
+  <div class="prose">
+    <h1 style="margin-top:0">このサイトについて</h1>
+    <p>{SITE.fullName}（avbanzuke.com）は、FANZAの作品の人気順を毎日記録して、部門ごとの番付・週間番付・作品ごとの成績にまとめているサイトです。</p>
+    <h2>非公式の集計です</h2>
+    <p>AV番付は個人の集計で、FANZA（DMM）とは関係ありません。FANZA の公式のランキングとは違うものです。順位は FANZA の人気順の記録で、売上の順位ではありません。集計の方法は<a href="/method">番付の決め方</a>に書いています。</p>
+    <h2>載せているもの</h2>
+    <ul>
+      <li>作品名・出演者・発売日・画像・サンプルなどの作品情報は、FANZA の Webサービス（API）から取得したものです。作品名・ジャンル名は FANZA の表記のままです。</li>
+      <li>順位・番付・成績・価格の記録は、AV番付が{jpDate(rankDays[0])}から毎日記録しているものです。</li>
+      <li>作品の購入・視聴は FANZA（DMM）のサイトで行います。作品のページの「FANZAで見る」から FANZA に移ります。</li>
+    </ul>
+    <h2>広告について</h2>
+    <p>当サイトはアフィリエイト広告（DMMアフィリエイト）を利用しています。FANZA へのリンクから作品を購入されると、当サイトに報酬が支払われることがあります。順位・成績は報酬と関係なく、記録のとおりに出しています。</p>
+    <h2>18歳未満のかたへ</h2>
+    <p>当サイトはアダルト作品の情報を扱っています。18歳未満のかたはご利用いただけません。</p>
+    <h2>削除・訂正の依頼</h2>
+    <p>名前の間違い・削除のご依頼は<a href="/contact">削除・訂正の依頼</a>のフォームから受け付けています。</p>
+  </div>
+</Base>

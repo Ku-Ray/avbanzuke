@@ -1,0 +1,166 @@
+---
+// 作品の成績表（設計 §4 の順番）：1. 品番・画像・出演・サンプル → 2. 番付の成績（主役）＋順位のグラフ → 3. 価格の記録 → 4. 同じ女優・同じレーベルの番付入り → 5. サンプル画像と FANZA への出口（上と下の2か所だけ）
+import Base from '../../layouts/Base.astro';
+import RankChart from '../../components/RankChart.astro';
+import MiniWork from '../../components/MiniWork.astro';
+import { priceStats } from '../../lib/prices';
+import { works, stats, deptStats, headline, hasActressPage, DEPT_NAME, DEPTH, latestDay, rankDays, totals, weekly, jpDate, mdJp, md, yen, isUpcoming, largeImage, weekPath, weekLabel, q, type Work } from '../../lib/model';
+
+export function getStaticPaths() {
+  return works.map((work) => ({ params: { slug: work.slug }, props: { work } }));
+}
+const { work } = Astro.props as { work: Work };
+const stat = stats[work.cid];
+const rows = deptStats(work.cid);
+const head = headline(work.cid)!;
+const series = stat.series;
+const todaySogo = series.at(-1)?.pos ?? null;
+const bestSogo = series.filter((p) => p.pos).reduce<number | null>((min, p) => (min === null || p.pos! < min ? p.pos! : min), null);
+const firstSeen = series.find((p) => p.pos)?.day;
+const weeksTotal = Math.max(0, ...rows.map((r) => r.stat.weeks));
+const upcoming = isUpcoming(work);
+const price = priceStats(work.cid);
+
+// 同じ女優（FANZA に記載）・同じレーベルの番付入り作品（自分を除く・最高位の良い順に6本）
+const bestRank = (w: Work) => headline(w.cid)?.stat.best?.rank ?? 999;
+const statLine = (w: Work) => {
+  const h = headline(w.cid);
+  return h?.stat.best ? `${DEPT_NAME[h.dept]} 最高${h.stat.best.rank}位・番付入り${h.stat.days}日` : '';
+};
+const sameCast = work.actresses.length ? works.filter((w) => w.cid !== work.cid && w.actresses.some((a) => work.actresses.some((b) => a.id === b.id))).sort((a, b) => bestRank(a) - bestRank(b)).slice(0, 6) : [];
+const sameLabel = work.label ? works.filter((w) => w.cid !== work.cid && w.label?.id === work.label!.id && !sameCast.includes(w)).sort((a, b) => bestRank(a) - bestRank(b)).slice(0, 6) : [];
+
+const title = `${work.code}｜${DEPT_NAME[head.dept]} 番付 最高${head.stat.best?.rank}位${weeksTotal ? `・在位${weeksTotal}週` : `・番付入り${head.stat.days}日`}`;
+const description = `${work.code}${q(work.title, 28)}の番付の成績。${DEPT_NAME[head.dept]}番付の初登場は${mdJp(head.stat.first!.day)}の${head.stat.first!.rank}位、最高${head.stat.best!.rank}位（${mdJp(head.stat.best!.day)}）。FANZA人気順の毎日の推移${price ? 'と価格の記録' : ''}。`;
+const castLabel = work.actresses.length ? '出演' : work.fanCast.length ? '出演（特定済）' : '出演';
+const samples = (work.samples ?? []).slice(0, 12);
+---
+<Base {title} {description} image={largeImage(work)} crumbs={[{ name: `${DEPT_NAME[head.dept]} 番付`, path: `/banzuke/${head.dept}` }, { name: work.code }]} pageType="作品">
+  <div class="work-head">
+    <div>
+      {work.movieSrc ? (
+        <div class="work-media sample-video" data-src={work.movieSrc} data-title={work.code}>
+          <button type="button" class="sample-video__poster" data-sample-play aria-label={`${work.code} のサンプル動画を再生`}>
+            <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
+            <span>▶ サンプル動画</span>
+          </button>
+        </div>
+      ) : (
+        <div class="work-media"><img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" /></div>
+      )}
+    </div>
+    <div>
+      <span class="work-code">{work.code}</span>
+      {upcoming && <> <span class="badge badge--pre">{mdJp(work.date)} 発売予定</span></>}
+      <h1 class="work-title">{work.title}</h1>
+      <table class="facts">
+        <tbody>
+          <tr>
+            <th>{castLabel}</th>
+            <td class="cast">
+              {work.actresses.length > 0 && work.actresses.map((a, i) => <>{i > 0 && '、'}{hasActressPage.has(a.id) ? <a href={`/joyu/${a.id}`}>{a.name}</a> : a.name}</>)}
+              {work.actresses.length === 0 && work.fanCast.length > 0 && <>{work.fanCast.map((a) => a.name).join('、')}<div class="muted" style="font-weight:400">FANZAには記載なし。名前は {work.fanSource} の情報です</div></>}
+              {work.actresses.length === 0 && work.fanCast.length === 0 && <span class="muted" style="font-weight:400">FANZAに記載なし</span>}
+            </td>
+          </tr>
+          <tr><th>発売日</th><td>{jpDate(work.date)}</td></tr>
+          {work.minutes && <tr><th>収録時間</th><td>{work.minutes}分</td></tr>}
+          {work.maker && <tr><th>メーカー</th><td>{work.maker.name}</td></tr>}
+          {work.label && <tr><th>レーベル</th><td>{work.label.name}</td></tr>}
+          {work.genres.length > 0 && <tr><th>ジャンル</th><td>{work.genres.map((g) => g.name).join('・')}</td></tr>}
+        </tbody>
+      </table>
+      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の上" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>FANZA（DMM）の作品ページへ</small></a>
+    </div>
+  </div>
+
+  <section class="section" style="margin-top:28px">
+    <h2>番付の成績<small>{jpDate(rankDays[0])}〜{jpDate(latestDay)}の記録</small></h2>
+    <div class="score-grid">
+      <div class="score score--main">
+        <div class="score__label">最高位（{DEPT_NAME[head.dept]}）</div>
+        <div class="score__value">{head.stat.best!.rank}<small>位</small></div>
+        <div class="score__sub">{jpDate(head.stat.best!.day)}</div>
+      </div>
+      <div class="score">
+        <div class="score__label">初登場（{DEPT_NAME[head.dept]}）</div>
+        <div class="score__value">{head.stat.first!.rank}<small>位</small></div>
+        <div class="score__sub">{jpDate(head.stat.first!.day)}</div>
+      </div>
+      <div class="score">
+        <div class="score__label">最新の順位（{DEPT_NAME[head.dept]}）</div>
+        <div class="score__value">{head.stat.today ? <>{head.stat.today}<small>位</small></> : <small>番付外</small>}</div>
+        <div class="score__sub">{mdJp(latestDay)}の記録</div>
+      </div>
+      <div class="score">
+        <div class="score__label">{weeksTotal ? '週間番付の在位' : '番付入りの日数'}</div>
+        <div class="score__value">{weeksTotal ? <>{weeksTotal}<small>週</small></> : <>{head.stat.days}<small>日</small></>}</div>
+        <div class="score__sub">{weeksTotal ? `最高${head.stat.weekBest ?? '-'}位` : `記録した${rankDays.length}日のうち`}</div>
+      </div>
+    </div>
+
+    <h3>部門ごとの成績</h3>
+    <div class="table-scroll">
+      <table class="dept-table">
+        <thead><tr><th>部門</th><th>最新</th><th>最高位</th><th>初登場</th><th>番付入り</th><th>週間</th></tr></thead>
+        <tbody>
+          {rows.map(({ dept, stat: s }) => (
+            <tr>
+              <td><a href={`/banzuke/${dept}`}>{DEPT_NAME[dept]}</a><span class="muted">（{DEPTH[dept]}位まで）</span></td>
+              <td>{s.today ? `${s.today}位` : '－'}</td>
+              <td>{s.best ? <><b>{s.best.rank}位</b><span class="muted">（{md(s.best.day)}）</span></> : '－'}</td>
+              <td>{s.first ? `${md(s.first.day)}・${s.first.rank}位` : '－'}</td>
+              <td>{s.days}日</td>
+              <td>{s.weeks ? <>{s.weekly.map((w, i) => <>{i > 0 && '・'}<a href={weekPath(w.id, dept)}>{weekLabel(weekly[w.id]).split('〜')[0]}週 {w.rank}位</a></>)}</> : '－'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <h3>毎日の総合順位{upcoming && '（予約開始から今日まで）'}</h3>
+    <RankChart series={series} />
+    <p class="note">
+      FANZAの動画の全作品（{totals[latestDay].toLocaleString()}作品）の中の人気順。{firstSeen && `記録の最初は${mdJp(firstSeen)}の${series.find((p) => p.pos)!.pos!.toLocaleString()}位`}{bestSogo && `、最高${bestSogo.toLocaleString()}位`}{todaySogo && `、最新${todaySogo.toLocaleString()}位`}。縦の目盛りは上ほど上位（対数）。
+    </p>
+  </section>
+
+  {price && (
+    <section class="section">
+      <h2>価格の記録<small>{jpDate(price.since)}〜{jpDate(price.asOf)}（{price.days}日分）</small></h2>
+      <table class="price-table">
+        <tbody>
+          <tr><th>{mdJp(price.asOf)}の価格</th><td><b>{yen(price.current)}〜</b>{price.offPercent > 0 && <span class="sale">（定価{yen(price.listPrice)}から{price.offPercent}%引き）</span>}</td></tr>
+          <tr><th>記録上の最安</th><td>{yen(price.min)}〜（{jpDate(price.minDate)}）{price.diffFromMin === 0 ? <span class="sale">今が記録上の最安と同じ</span> : <span class="muted">今より{yen(price.diffFromMin)}安かった</span>}</td></tr>
+          {price.currentSale && <tr><th>今のセール</th><td>{price.currentSale.name}{price.currentSale.end && `（${mdJp(price.currentSale.end)}まで）`}</td></tr>}
+          {price.lastSale && <tr><th>前のセール</th><td>{price.lastSale.name}（{mdJp(price.lastSale.begin)}〜{price.lastSale.end && mdJp(price.lastSale.end)}{price.lastSale.price !== undefined && `・${yen(price.lastSale.price)}〜`}）</td></tr>}
+          {work.deliveries && work.deliveries.length > 0 && <tr><th>配信の種類</th><td>{work.deliveries.filter((d) => d.price !== undefined).map((d) => `${({ hd: 'HD', download: 'ダウンロード', stream: 'ストリーミング', iosdl: 'iOSダウンロード', androiddl: 'Androidダウンロード', '4k': '4K', vrdl: 'VRダウンロード', vrstream: 'VRストリーミング', '8kvr': '8KVR' } as Record<string, string>)[d.type] ?? d.type} ${yen(d.price)}`).join('・')}</td></tr>}
+        </tbody>
+      </table>
+      <p class="note">価格は FANZA の作品情報を毎日記録したもの（{jpDate(price.asOf)}時点）。今の価格は FANZA のページでお確かめください。</p>
+    </section>
+  )}
+
+  {sameCast.length > 0 && (
+    <section class="section">
+      <h2>{work.actresses.length === 1 ? work.actresses[0].name : '同じ出演者'}の番付入り作品</h2>
+      <ul class="mini-list">{sameCast.map((w) => <MiniWork work={w} stat={statLine(w)} />)}</ul>
+      {work.actresses.filter((a) => hasActressPage.has(a.id)).map((a) => <p class="more"><a href={`/joyu/${a.id}`}>{a.name}の番付の成績 →</a></p>)}
+    </section>
+  )}
+  {sameLabel.length > 0 && (
+    <section class="section">
+      <h2>{work.label!.name}の番付入り作品</h2>
+      <ul class="mini-list">{sameLabel.map((w) => <MiniWork work={w} stat={statLine(w)} />)}</ul>
+    </section>
+  )}
+
+  {samples.length > 0 && (
+    <section class="section">
+      <h2>サンプル画像<small>FANZA公式</small></h2>
+      <div class="samples">{samples.map((src) => <img src={src.replace(/jp-(\d+)\.jpg$/, "-$1.jpg")} alt="" loading="lazy" decoding="async" width="300" height="200" />)}</div>
+      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>{work.code}・FANZA（DMM）の作品ページへ</small></a>
+    </section>
+  )}
+  {samples.length === 0 && <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>{work.code}・FANZA（DMM）の作品ページへ</small></a>}
+</Base>

@@ -1,0 +1,158 @@
+// 番付のデータ（scripts/prepare.mjs が作る .cache/model.json）を読み、ページに使う形にそろえる
+import { existsSync, readFileSync } from 'node:fs';
+import { SITE } from '../site';
+import { codeOf, slugFor } from '../../scripts/lib/code.mjs';
+
+export type Dept = 'sogo' | 'yoyaku' | 'shinsaku' | 'kikaku' | 'vr';
+export const DEPTS: Dept[] = ['sogo', 'yoyaku', 'shinsaku', 'kikaku', 'vr'];
+export const DEPT_NAME: Record<Dept, string> = { sogo: '総合', yoyaku: '予約', shinsaku: '新作', kikaku: '企画・素人', vr: 'VR' };
+export const DEPT_NOTE: Record<Dept, string> = {
+  sogo: 'FANZAの動画の全作品',
+  yoyaku: '発売前の作品',
+  shinsaku: '発売日から30日までの作品',
+  kikaku: 'FANZAに女優名の記載がない作品（VRを除く）',
+  vr: 'VR作品',
+};
+
+export interface Ref { id: string; name: string; ruby?: string }
+export interface RawWork {
+  cid: string; title: string; url: string; date: string; minutes?: number;
+  actresses: Ref[]; directors: Ref[]; maker?: Ref; label?: Ref; series?: Ref; genres: Ref[];
+  price?: number; listPrice?: number; priceFrom?: boolean; deliveries?: { type: string; price?: number }[];
+  subscription?: boolean; reviewCount?: number; reviewAverage?: number;
+  image: string; thumb: string; samples?: string[]; movie?: string; seen?: string;
+}
+export interface DeptStat {
+  first?: { day: string; rank: number }; best?: { day: string; rank: number }; days: number;
+  today: number | null; yesterday: number | null; weeks: number; weekBest: number | null; weekly: { id: string; rank: number }[];
+}
+export interface WorkStat { depts: Partial<Record<Dept, DeptStat>>; series: { day: string; pos: number | null; total: number }[] }
+export interface WeeklyRow { cid: string; rank: number; points: number; days: number; prev: number | null; weeks: number; best: number; isNew: boolean; reentry: boolean }
+export interface Weekly { id: string; monday: string; sunday: string; days: string[]; published: string; depts: Record<Dept, WeeklyRow[]> }
+
+const model = JSON.parse(readFileSync('.cache/model.json', 'utf8'));
+export const latestDay: string = model.latestDay;
+export const prevDay: string | null = model.prevDay;
+export const firstDay: string = model.firstDay;
+export const rankDays: string[] = model.rankDays;
+export const skippedDays: string[] = model.skippedDays;
+export const totals: Record<string, number> = model.totals;
+export const DEPTH: Record<Dept, number> = model.depth;
+export const POINT_DEPTH: number = model.pointDepth;
+export const stats: Record<string, WorkStat> = model.stats;
+export const weekly: Record<string, Weekly> = model.weekly;
+export const weeklyIds: string[] = model.weeklyIds;
+export const currentWeek: { id: string; monday: string; sunday: string; days: string[] } = model.currentWeek;
+export const daily: Record<string, Record<Dept, string[]>> = model.daily;
+export const thisWeekRelease: string[] = model.thisWeekRelease;
+export const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+
+const read = (file: string, fallback: unknown) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback);
+// URL：ページを作る作品は prepare.mjs が決めて台帳に残したもの。番付の表にしか出ない作品は AV大全の slugs.json（リンクはしない）
+const slugs: Record<string, string> = { ...read('data/slugs.json', {}), ...model.slugs };
+const slugOf = (cid: string) => slugs[cid] ?? slugFor(cid, new Set());
+// 特定済の名前（FANZA に記載が無い作品だけ）：av-wiki を先に、無ければ seesaa の wiki。削除の依頼があった作品は出さない
+const identifyStore = read('data/identify.json', { works: {} });
+const identifyBlock = new Set<string>(read('data/identify_block.json', []));
+const identifyRemoved = new Set<string>(existsSync('data/identify_remove.txt') ? readFileSync('data/identify_remove.txt', 'utf8').split('\n').map((line) => line.trim().toLowerCase()).filter(Boolean) : []);
+const fanOf = (cid: string): { cast: Ref[]; source: string } => {
+  const code = codeOf(cid).toLowerCase();
+  if (identifyBlock.has(cid) || identifyRemoved.has(code) || identifyRemoved.has((slugs[cid] ?? '').toLowerCase())) return { cast: [], source: '' };
+  if (identifyStore.works?.[cid]?.names?.length) return { cast: identifyStore.works[cid].names, source: 'av-wiki.net' };
+  if (identifyStore.seesaa?.[cid]?.names?.length) return { cast: identifyStore.seesaa[cid].names, source: 'seesaawiki.jp の AV女優の名前特定wiki' };
+  return { cast: [], source: '' };
+};
+export interface ActressProfile { name: string; ruby?: string; bust?: string; cup?: string; waist?: string; hip?: string; height?: string; birthday?: string; image?: string }
+export const actressProfiles: Record<string, ActressProfile> = read('data/actresses.json', { actresses: {} }).actresses ?? {};
+
+// FANZA への出口：サイト用 ID があれば広告リンク（al.fanza.co.jp）、無ければ FANZA の作品ページへの普通のリンク（サイト登録の前）
+const lurlOf = (url = '') => {
+  try { return new URL(url).searchParams.get('lurl') ?? url; } catch { return url; }
+};
+export const fanzaLink = (url: string) => {
+  const plain = lurlOf(url);
+  return SITE.affiliateId ? `https://al.fanza.co.jp/?lurl=${encodeURIComponent(plain)}&af_id=${SITE.affiliateId}&ch=link_tool&ch_id=link` : plain;
+};
+// サンプル動画（DMM のプレイヤー）：API の ID を外し、サイト用 ID があれば付ける
+const movieLink = (movie?: string) => {
+  if (!movie) return undefined;
+  const base = movie.replace(/affi_id=[^/]+\/?/, '');
+  return SITE.affiliateId ? `${base}${base.endsWith('/') ? '' : '/'}affi_id=${SITE.affiliateId}/` : base;
+};
+
+const named = (ref?: Ref) => (ref && !/^[-－ー\s]*$/.test(ref.name) ? ref : undefined);
+export interface Work extends RawWork {
+  slug: string; code: string; link: string; movieSrc?: string; fanCast: Ref[]; fanSource: string; hasPage: boolean;
+}
+const toWork = (raw: RawWork, hasPage: boolean): Work => {
+  const fan = raw.actresses.length === 0 ? fanOf(raw.cid) : { cast: [], source: '' };
+  return {
+    ...raw,
+    maker: named(raw.maker), label: named(raw.label), series: named(raw.series),
+    slug: slugOf(raw.cid),
+    code: codeOf(raw.cid),
+    link: fanzaLink(raw.url),
+    movieSrc: movieLink(raw.movie),
+    fanCast: fan.cast,
+    fanSource: fan.source,
+    hasPage,
+  };
+};
+// ページを作る作品（番付に一度でも入った作品）
+export const works: Work[] = Object.values(model.works as Record<string, RawWork>).map((raw) => toWork(raw, true));
+export const byCid = new Map(works.map((work) => [work.cid, work]));
+const latestWorks = new Map(Object.entries(model.latestWorks as Record<string, RawWork>).map(([cid, raw]) => [cid, toWork(raw, byCid.has(cid))]));
+export const workOf = (cid: string) => byCid.get(cid) ?? latestWorks.get(cid);
+export const workPath = (work: Work) => `/v/${work.slug}`;
+
+// 女優のページ：番付入りの作品が2本以上（FANZA に記載の名前で数える）
+export interface Actress { id: string; name: string; ruby?: string; works: Work[] }
+const actressMap = new Map<string, Actress>();
+for (const work of works) for (const ref of work.actresses) {
+  const entry = actressMap.get(ref.id) ?? { id: ref.id, name: ref.name, ruby: ref.ruby, works: [] };
+  entry.works.push(work);
+  actressMap.set(ref.id, entry);
+}
+export const actresses = [...actressMap.values()].filter((actress) => actress.works.length >= 2);
+export const hasActressPage = new Set(actresses.map((actress) => actress.id));
+
+// 成績のまとめ
+export const deptStats = (cid: string) => DEPTS.map((dept) => ({ dept, stat: stats[cid]?.depts[dept] })).filter((entry): entry is { dept: Dept; stat: DeptStat } => Boolean(entry.stat?.first || entry.stat?.weeks));
+// いちばん良い成績の部門（最高位が上 → 番付入りの日が多い）
+export const headline = (cid: string) => deptStats(cid).sort((a, b) => (a.stat.best?.rank ?? 999) - (b.stat.best?.rank ?? 999) || b.stat.days - a.stat.days)[0];
+export const bestOf = (cid: string, dept: Dept) => stats[cid]?.depts[dept]?.best?.rank;
+
+// 日の番付の行：前日比
+export type Move = { kind: 'new' | 're' | 'up' | 'down' | 'same'; n?: number };
+export const moveOf = (cid: string, dept: Dept, rank: number): Move => {
+  const stat = stats[cid]?.depts[dept];
+  if (!stat?.first || stat.first.day === latestDay) return { kind: 'new' };
+  const prev = stat.yesterday;
+  if (!prev) return { kind: 're' };
+  if (prev > rank) return { kind: 'up', n: prev - rank };
+  if (prev < rank) return { kind: 'down', n: rank - prev };
+  return { kind: 'same' };
+};
+
+// 表示の整形
+export const jpDate = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${y}年${m}月${d}日`;
+};
+export const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+export const mdJp = (date: string) => `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`;
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+export const weekday = (date: string) => WEEK[new Date(`${date}T00:00:00Z`).getUTCDay()];
+export const yen = (value?: number) => (value === undefined ? '' : `${value.toLocaleString('ja-JP')}円`);
+export const castOf = (work: Work) => (work.actresses.length ? work.actresses : []);
+export const castText = (work: Work, max = 2) => {
+  const names = work.actresses.map((actress) => actress.name);
+  return names.length > max ? `${names.slice(0, max).join('、')} ほか` : names.join('、');
+};
+export const isUpcoming = (work: Work) => work.date > today;
+export const thumbOf = (work: Work) => work.thumb || work.image;
+export const largeImage = (work: Work) => (work.image ?? '').replace(/ps\.jpg$/, 'pl.jpg');
+export const weekLabel = (week: { monday: string; sunday: string }) => `${mdJp(week.monday)}〜${mdJp(week.sunday)}`;
+export const weekPath = (id: string, dept: Dept = 'sogo') => `/weekly/${id}/${dept}`;
+export const q = (title: string, n = 24) => `『${title.length > n ? `${title.slice(0, n).trim()}…` : title}』`;
+export const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

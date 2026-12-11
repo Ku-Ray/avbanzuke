@@ -1,0 +1,140 @@
+---
+// 全ページの枠。フッターの3つ（PR表記・18歳未満のお断り・FANZA Webサービスのクレジット）は scripts/lint-dist.mjs が全ページで確かめる
+import { SITE } from '../site';
+import '../styles/global.css';
+
+interface Crumb { name: string; path?: string }
+interface Props {
+  title: string; // 「｜AV番付」は付けずに渡す
+  description: string;
+  crumbs?: Crumb[];
+  image?: string;
+  noindex?: boolean;
+  pageType?: string; // GA4 の page_type
+}
+const { title, description, crumbs = [], image, noindex = false, pageType = 'その他' } = Astro.props as Props;
+const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '/') || '/';
+const canonical = new URL(path, SITE.url).href;
+const fullTitle = path === '/' ? `${SITE.fullName}｜FANZAの人気順を毎日記録するAVの番付` : `${title}｜${SITE.name}`;
+const breadcrumbLd = crumbs.length
+  ? JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [{ name: 'トップ', path: '/' }, ...crumbs].map((crumb, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: crumb.name,
+        ...(crumb.path ? { item: new URL(crumb.path, SITE.url).href } : {}),
+      })),
+    })
+  : '';
+const NAV = [
+  ['/', '今日の番付'],
+  ['/banzuke/sogo', '総合'],
+  ['/banzuke/yoyaku', '予約'],
+  ['/banzuke/shinsaku', '新作'],
+  ['/banzuke/kikaku', '企画・素人'],
+  ['/banzuke/vr', 'VR'],
+  ['/weekly', '週間番付'],
+  ['/method', '番付の決め方'],
+];
+---
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {noindex ? <meta name="robots" content="noindex, follow" /> : <link rel="canonical" href={canonical} />}
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.fullName} />
+    {image && <meta property="og:image" content={image} />}
+    <meta name="referrer" content="no-referrer-when-downgrade" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://pics.dmm.co.jp" />
+    <!-- GA4。イベント：fanza_click・sample_play -->
+    <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-XKN2W9Y3EM"></script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('js', new Date());
+      gtag('config', 'G-XKN2W9Y3EM');
+    </script>
+    {breadcrumbLd && <script type="application/ld+json" set:html={breadcrumbLd} />}
+  </head>
+  <body data-page-type={pageType}>
+    <header class="site-header">
+      <div class="wrap site-header__in">
+        <a class="logo" href="/" aria-label={SITE.fullName}>
+          <span class="logo__seal" aria-hidden="true">番</span>
+          <span class="logo__text"><span class="logo__name">AV番付</span><span class="logo__sub">-AV BANZUKE-</span></span>
+        </a>
+        <form class="code-search" action="/search" method="get" data-code-search>
+          <input name="q" type="search" placeholder="品番で成績を見る（例 SSIS-001）" aria-label="品番" autocomplete="off" />
+          <button type="submit">検索</button>
+        </form>
+      </div>
+      <nav class="site-nav" aria-label="メニュー">
+        <div class="wrap site-nav__in">
+          {NAV.map(([href, name]) => <a href={href} aria-current={path === href || (href !== '/' && path.startsWith(`${href}/`)) ? 'page' : undefined}>{name}</a>)}
+        </div>
+      </nav>
+    </header>
+    {crumbs.length > 0 && (
+      <nav class="wrap crumbs" aria-label="パンくずリスト">
+        <a href="/">トップ</a>
+        {crumbs.map((crumb) => (<><span aria-hidden="true">›</span>{crumb.path ? <a href={crumb.path}>{crumb.name}</a> : <span>{crumb.name}</span>}</>))}
+      </nav>
+    )}
+    <main class="wrap main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p class="site-footer__pr">PR｜当サイトはアフィリエイト広告を利用しています。作品の購入・視聴はFANZA（DMM）のサイトで行います。</p>
+        <p>18歳未満のかたはご利用いただけません。</p>
+        <p>AV番付は、FANZAの人気順を個人が毎日記録して集計している非公式のサイトです。FANZA（DMM）とは関係ありません。</p>
+        <p class="site-footer__links"><a href="/method">番付の決め方</a><a href="/about">このサイトについて</a><a href="/contact">削除・訂正の依頼</a><a href="/privacy">プライバシーポリシー</a></p>
+        <p class="site-footer__credit"><a href="https://affiliate.dmm.com/api/" rel="nofollow noopener" target="_blank">Powered by FANZA Webサービス</a></p>
+        <p class="site-footer__copy">© {SITE.fullName}</p>
+      </div>
+    </footer>
+    <script is:inline>
+      (function () {
+        // 品番の検索：入れた品番を作品の成績表の URL にして開く（例 SSIS001・ssis-001 → /v/ssis-001）。番付に入っていない作品は 404 で案内
+        document.addEventListener('submit', function (event) {
+          var form = event.target.closest && event.target.closest('[data-code-search]');
+          if (!form) return;
+          var raw = (new FormData(form).get('q') || '').toString().trim().toLowerCase().replace(/\s+/g, '');
+          var m = raw.match(/^(?:\d*)([a-z]+)-?0*(\d+)([a-z]*)$/);
+          event.preventDefault();
+          if (!m) { location.href = '/search?q=' + encodeURIComponent(raw); return; }
+          location.href = '/v/' + m[1] + '-' + m[2].padStart(3, '0') + m[3];
+        });
+        // 作品ページのサンプル動画：押したときに DMM のプレイヤーを読み込む（最初は iframe を置かない）
+        document.addEventListener('click', function (event) {
+          var play = event.target.closest && event.target.closest('[data-sample-play]');
+          var box = play && document.querySelector('.sample-video[data-src]');
+          if (box && !box.classList.contains('is-playing')) {
+            var video = document.createElement('iframe');
+            video.src = box.dataset.src || '';
+            video.title = box.dataset.title || 'サンプル動画';
+            video.allow = 'autoplay; fullscreen';
+            video.setAttribute('allowfullscreen', '');
+            box.replaceChildren(video);
+            box.classList.add('is-playing');
+            if (typeof gtag === 'function') gtag('event', 'sample_play', { page_type: document.body.dataset.pageType, work_cid: location.pathname.split('/')[2] || '' });
+          }
+          var a = event.target.closest && event.target.closest('a[rel~="sponsored"]');
+          if (a && typeof gtag === 'function') {
+            gtag('event', 'fanza_click', { page_type: document.body.dataset.pageType, placement: a.dataset.place || 'その他', work_cid: a.dataset.cid || '', transport_type: 'beacon' });
+          }
+        }, true);
+      })();
+    </script>
+  </body>
+</html>

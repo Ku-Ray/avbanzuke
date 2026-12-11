@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import { DEPTS, DEPT_NAME, DEPTH } from '../lib/model';
+---
+<Base title="ページが見つかりません" description="お探しのページは見つかりませんでした。" noindex pageType="404">
+  <div class="prose">
+    <h1 style="margin-top:0">ページが見つかりません</h1>
+    <p>品番で探した場合：AV番付は、どこかの部門の番付（{DEPTS.map((d) => `${DEPT_NAME[d]} ${DEPTH[d]}位`).join('・')}まで）に一度でも入った作品だけ、成績のページを作っています。まだ番付に入っていない作品は、ページがありません。</p>
+    <p><a href="/">今日の番付</a>・<a href="/weekly">週間番付</a>・<a href="/method">番付の決め方</a></p>
+  </div>
+</Base>

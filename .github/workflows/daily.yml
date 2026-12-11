@@ -1,0 +1,55 @@
+# 毎朝 番付を計算して公開する（AV番付）
+# 元の記録は AV大全の毎朝の取得がサーバーに保管したもの（avtaizen-data：archive・prices.sqlite・identify.json ほか）。新しく API は叩かない
+# 番付の台帳（pages.json・weekly/・days/・works.json・slugs.json）はサーバーの avbanzuke-data/banzuke に保管（公開フォルダ・リポジトリの外）
+# Secrets：DEPLOY_SSH_KEY / DEPLOY_REMOTE（user@host）/ DEPLOY_HOST / CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
+# 定時：サーバーの cron が workflow_dispatch で起こす（6:00・AV大全の取得の後）。Mac は基本閉じている
+name: daily
+on:
+  workflow_dispatch:
+concurrency: daily
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      REMOTE: ${{ secrets.DEPLOY_REMOTE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: SSHの準備
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+      - name: 今日の記録を待つ（AV大全の取得が終わるまで・最大90分）
+        run: |
+          TODAY=$(TZ=Asia/Tokyo date +%F)
+          for i in $(seq 1 18); do
+            if ssh -i ~/.ssh/id_deploy "$REMOTE" "test -f avtaizen-data/archive/$TODAY.json.gz" 2>/dev/null; then echo "記録あり $TODAY"; exit 0; fi
+            echo "待機 $i"; sleep 300
+          done
+          echo "今日の記録が無いまま進める（前日までの記録で作る）"
+      - name: 記録を取得
+        run: |
+          mkdir -p data
+          rsync -az -e "ssh -i ~/.ssh/id_deploy" --include 'archive/***' --include 'prices.sqlite' --include 'identify.json' --include 'actresses.json' --include 'slugs.json' --exclude '*' "$REMOTE:avtaizen-data/" data/
+          rsync -az -e "ssh -i ~/.ssh/id_deploy" "$REMOTE:avbanzuke-data/" data/ || true
+          rsync -az -e "ssh -i ~/.ssh/id_deploy" "$REMOTE:avtaizen-contact/remove.txt" data/identify_remove.txt || touch data/identify_remove.txt
+          # 名前の削除の依頼があった作品（AV大全と同じ一覧。取れなければ止める＝消したはずの名前を出さない）
+          curl -sf https://raw.githubusercontent.com/Ku-Ray/avtaizen/main/src/identify_block.json -o data/identify_block.json
+      - run: npm run build
+      - name: 番付の台帳を保管（週間番付は発表したら固定）
+        run: rsync -az -e "ssh -i ~/.ssh/id_deploy" data/banzuke "$REMOTE:avbanzuke-data/"
+      - name: 公開（Cloudflare Workers）
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: IndexNow（失敗しても止めない）
+        continue-on-error: true
+        run: node scripts/indexnow.mjs

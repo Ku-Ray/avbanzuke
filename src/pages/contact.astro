@@ -1,0 +1,30 @@
+---
+// 削除・訂正の依頼：送り先は Worker の /api/request（KV に保存。src/worker.js）
+import Base from '../layouts/Base.astro';
+---
+<Base title="削除・訂正の依頼" description="AV番付への削除・訂正の依頼フォーム。作品のページに出ている出演者の名前の間違い・削除、そのほかの訂正を受け付けています。" crumbs={[{ name: '削除・訂正の依頼' }]} pageType="入口ほか">
+  <div class="prose">
+    <h1 style="margin-top:0">削除・訂正の依頼</h1>
+    <p>作品のページに出ている出演者の名前（FANZAに記載が無く、ファンの投稿サイトの情報を出しているもの）の間違い・削除、そのほかの訂正のご依頼を受け付けています。ご本人・関係者からの名前の削除のご依頼は、確認でき次第すぐに外します。</p>
+    <div class="form__done" id="sent" hidden>送信しました。内容を確かめて対応します。</div>
+    <form class="form" method="post" action="/api/request">
+      <label for="kind">ご依頼の種類</label>
+      <select id="kind" name="kind">
+        <option>名前の削除</option>
+        <option>名前の間違い</option>
+        <option>そのほかの訂正</option>
+        <option>そのほか</option>
+      </select>
+      <label for="code">品番・ページの URL</label>
+      <input id="code" name="code" type="text" placeholder="例 SSIS-001 / https://avbanzuke.com/v/ssis-001" />
+      <label for="body">内容</label>
+      <textarea id="body" name="body" required></textarea>
+      <label for="contact">連絡先（任意・返信が必要な場合）</label>
+      <input id="contact" name="contact" type="text" />
+      <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="website">空のままにしてください</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
+      <button type="submit">送信する</button>
+    </form>
+    <p class="note">送っていただいた内容は、依頼への対応のためだけに使います（<a href="/privacy">プライバシーポリシー</a>）。</p>
+  </div>
+  <script is:inline>if (/[?&]sent=1/.test(location.search)) document.getElementById('sent').hidden = false;</script>
+</Base>
