@@ -1,5 +1,5 @@
 ---
-// 作品の成績表（12-12 データ主役に並べ替え）：1. 見出し＝品番の番付記録・成績の一行 → 2. 番付の成績（箱 → グラフ → 比べた記録 → 部門の表）→ 画像・出演 → 3. 価格の記録 → 4. 同じ女優・同じレーベルの番付入り → 5. サンプル画像と FANZA への出口（上と下の2か所だけ）
+// 作品の成績表：1. 画像・品番・作品名・成績の一行・出演（12-12 Ray「最初の方がよかった・離脱する」で画像を先に戻した）→ 2. 番付の成績（箱 → グラフ → 比べた記録 → 部門の表） → 3. 価格の記録 → 4. 同じ女優・同じレーベルの番付入り → 5. サンプル画像と FANZA への出口（上と下の2か所だけ）
 import Base from '../../layouts/Base.astro';
 import RankChart from '../../components/RankChart.astro';
 import MiniWork from '../../components/MiniWork.astro';
@@ -52,22 +52,57 @@ const sameLabel = work.label ? works.filter((w) => w.cid !== work.cid && w.label
 const title = `${work.code}の番付記録：${story}${weeksTotal ? `・在位${weeksTotal}週` : ''}`;
 const description = `${work.code}${q(work.title, 28)}の番付の成績。${DEPT_NAME[head.dept]}番付の初登場は${mdJp(head.stat.first!.day)}の${head.stat.first!.rank}位、最高${head.stat.best!.rank}位（${mdJp(head.stat.best!.day)}）。FANZA人気順の毎日の推移${price ? 'と価格の記録' : ''}。`;
 const castLabel = work.actresses.length ? '出演' : work.fanCast.length ? '出演（特定済）' : '出演';
-const samples = (work.samples ?? []).slice(0, 4); // サンプル画像は4枚まで（12-12 シート 10行目）
+const samples = (work.samples ?? []).slice(0, 12);
 ---
 <Base {title} {description} image={largeImage(work)} crumbs={[{ name: `${DEPT_NAME[head.dept]} 番付`, path: `/banzuke/${head.dept}` }, { name: work.code }]} pageType="作品" abSample={abSample} noindex={!isIndexable(work.cid)}>
-  <div class="work-top">
+  <div class="work-head">
+    <div>
+      {work.movieSrc && abSample === 'play' ? (
+        <div class="work-media sample-video" data-src={work.movieSrc} data-title={work.code}>
+          <button type="button" class="sample-video__poster" data-sample-play aria-label={`${work.code} のサンプル動画を再生`}>
+            <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
+            <span>▶ サンプル動画</span>
+          </button>
+        </div>
+      ) : (
+        <a class="work-media work-media--out" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の画像" data-cid={work.slug}>
+          <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
+          <span class="work-media__cap">FANZA（外部サイト）の作品ページでサンプル動画を見る ↗</span>
+        </a>
+      )}
+    </div>
+    <div>
       <span class="work-code">{work.code}</span>
       {upcoming && <> <span class="badge badge--pre">{mdJp(work.date)} 発売予定</span></>}
-      <h1 class="work-title">{work.code}の番付記録：{story}</h1>
+      <h1 class="work-title">{work.title}</h1>
       <p class="work-score">
         <a href="#score"><b>{DEPT_NAME[head.dept]} 番付 最高{head.stat.best!.rank}位</b>（{md(head.stat.best!.day)}）</a>
         {nowDept.stat.today && <span>最新 {DEPT_NAME[nowDept.dept]} {nowDept.stat.today}位</span>}
         {todaySogo && <span>総合 {todaySogo.toLocaleString()}位／{totals[latestDay].toLocaleString()}作品</span>}
         <span>番付入り{head.stat.days}日</span>
       </p>
+      <table class="facts">
+        <tbody>
+          <tr>
+            <th>{castLabel}</th>
+            <td class="cast">
+              {work.actresses.length > 0 && work.actresses.map((a, i) => <>{i > 0 && '、'}{hasActressPage.has(a.id) ? <a href={`/joyu/${a.id}`}>{a.name}</a> : a.name}</>)}
+              {work.actresses.length === 0 && work.fanCast.length > 0 && <>{work.fanCast.map((a) => a.name).join('、')}<div class="muted" style="font-weight:400">FANZAには記載なし。名前は {work.fanSource} の情報です</div></>}
+              {work.actresses.length === 0 && work.fanCast.length === 0 && <span class="muted" style="font-weight:400">FANZAに記載なし</span>}
+            </td>
+          </tr>
+          <tr><th>発売日</th><td>{jpDate(work.date)}</td></tr>
+          {work.minutes && <tr><th>収録時間</th><td>{work.minutes}分</td></tr>}
+          {work.maker && <tr><th>メーカー</th><td>{work.maker.name}</td></tr>}
+          {work.label && <tr><th>レーベル</th><td>{work.label.name}</td></tr>}
+          {work.genres.length > 0 && <tr><th>ジャンル</th><td>{work.genres.map((g) => g.name).join('・')}</td></tr>}
+        </tbody>
+      </table>
+      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の上" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
+    </div>
   </div>
 
-  <section class="section" id="score">
+  <section class="section" id="score" style="margin-top:28px">
     <h2>番付の成績<small>{jpDate(rankDays[0])}〜{jpDate(latestDay)}の記録</small></h2>
     <div class="score-grid">
       <div class="score score--main">
@@ -150,46 +185,6 @@ const samples = (work.samples ?? []).slice(0, 4); // サンプル画像は4枚�
     </div>
     <p class="note">太字＝番付（{rows.map(({ dept }) => `${DEPT_NAME[dept]} ${DEPTH[dept]}位`).join('・')}まで）の中。記録した日だけ（同じ並びで数えなかった日は除く）。</p>
   </section>
-
-  <div class="work-head" style="margin-top:28px">
-    <div>
-      {work.movieSrc && abSample === 'play' ? (
-        <div class="work-media sample-video" data-src={work.movieSrc} data-title={work.code}>
-          <button type="button" class="sample-video__poster" data-sample-play aria-label={`${work.code} のサンプル動画を再生`}>
-            <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
-            <span>▶ サンプル動画</span>
-          </button>
-        </div>
-      ) : (
-        <a class="work-media work-media--out" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の画像" data-cid={work.slug}>
-          <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
-          <span class="work-media__cap">FANZA（外部サイト）の作品ページでサンプル動画を見る ↗</span>
-        </a>
-      )}
-    </div>
-    <div>
-      <p class="work-name">{work.title}</p>
-      <table class="facts">
-        <tbody>
-          <tr>
-            <th>{castLabel}</th>
-            <td class="cast">
-              {work.actresses.length > 0 && work.actresses.map((a, i) => <>{i > 0 && '、'}{hasActressPage.has(a.id) ? <a href={`/joyu/${a.id}`}>{a.name}</a> : a.name}</>)}
-              {work.actresses.length === 0 && work.fanCast.length > 0 && <>{work.fanCast.map((a) => a.name).join('、')}<div class="muted" style="font-weight:400">FANZAには記載なし。名前は {work.fanSource} の情報です</div></>}
-              {work.actresses.length === 0 && work.fanCast.length === 0 && <span class="muted" style="font-weight:400">FANZAに記載なし</span>}
-            </td>
-          </tr>
-          <tr><th>発売日</th><td>{jpDate(work.date)}</td></tr>
-          {work.minutes && <tr><th>収録時間</th><td>{work.minutes}分</td></tr>}
-          {work.maker && <tr><th>メーカー</th><td>{work.maker.name}</td></tr>}
-          {work.label && <tr><th>レーベル</th><td>{work.label.name}</td></tr>}
-          {work.genres.length > 0 && <tr><th>ジャンル</th><td>{work.genres.map((g) => g.name).join('・')}</td></tr>}
-        </tbody>
-      </table>
-      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の上" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
-    </div>
-  </div>
-
 
   {price && (
     <section class="section">

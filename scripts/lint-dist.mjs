@@ -1,6 +1,6 @@
 // ビルド結果の検査（全ページ）。1件でも外れたら止める
 //  ・フッター：PR表記・18歳未満のお断り・FANZA Webサービスのクレジット・非公式の一文
-//  ・画像は DMM の画像サーバー（pics.dmm.co.jp・awsimgsrc.dmm.co.jp/pics_dig/）だけ（ロゴは文字なので画像なし）
+//  ・画像は DMM の画像サーバー（pics.dmm.co.jp・awsimgsrc.dmm.co.jp/pics_dig/）だけ＋自分のロゴ /logo.png（12-12 Ray が作った画像）
 //  ・外へのリンクは FANZA（サイト用 ID があれば al.fanza.co.jp だけ・無ければ FANZA の作品ページ）と DMM のクレジットだけ
 //  ・af_id は「無し」か「src/site.json の ID」だけ（AV大全の ID・API 用の ID は止める）
 //  ・サンプル動画の埋め込み先は DMM・iframe を最初から入れない
@@ -38,7 +38,7 @@ for (const file of htmlFiles(DIST)) {
   // ページの中のアフィリエイト ID は site.json の ID だけ（ほかのサイトの ID・API 用の ID を止める）
   for (const [, id] of html.replace(/&amp;/g, '&').matchAll(/(?:af_id|affi_id)=([A-Za-z0-9_-]+)/g)) if (id !== affiliateId) errors.push(`site.json に無い ID がページに出ている：${id}`);
   for (const [, src] of html.matchAll(/<img[^>]+src="([^"]+)"/g)) {
-    if (!src.startsWith('https://pics.dmm.co.jp/') && !src.startsWith('https://awsimgsrc.dmm.co.jp/pics_dig/')) errors.push(`許可外の画像：${src.slice(0, 80)}`);
+    if (src !== '/logo.png' && !src.startsWith('https://pics.dmm.co.jp/') && !src.startsWith('https://awsimgsrc.dmm.co.jp/pics_dig/')) errors.push(`許可外の画像：${src.slice(0, 80)}`);
   }
   for (const [, content] of html.matchAll(/<meta property="og:image" content="([^"]+)"/g)) if (!content.startsWith('https://pics.dmm.co.jp/')) errors.push(`許可外の og:image：${content.slice(0, 80)}`);
   for (const [tag, href] of html.matchAll(/<a\b[^>]*?\bhref="(https?:\/\/[^"]+)"[^>]*>/g)) {

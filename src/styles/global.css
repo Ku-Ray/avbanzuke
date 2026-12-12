@@ -207,3 +207,7 @@ h1, h2, h3 { line-height: 1.4; }
 .mv__list dd { margin: 0; }
 .mv .up { color: var(--red); font-weight: 700; }
 @media (max-width: 600px) { .moves { grid-template-columns: 1fr 1fr; gap: 8px; } .mv { padding: 8px; } .mv__top img { width: 40px; height: 55px; } }
+
+/* ロゴ画像（12-12 Ray 作） */
+.logo__img { display: block; height: 44px; width: auto; }
+@media (min-width: 1024px) { .logo__img { height: 50px; } }
