@@ -13,11 +13,19 @@ const rowsOf = (dept: Dept, n: number): Row[] =>
   }));
 const lastWeek = weeklyIds.length ? weekly[weeklyIds.at(-1)!] : undefined;
 const newCount = DEPTS.reduce((sum, dept) => sum + daily[latestDay][dept].filter((cid, i) => moveOf(cid, dept, i + 1).kind === 'new').length, 0);
+// 今日の動き（12-12 シート 11行目「順位の解説文」）：部門ごとの1位・いちばん上がった作品・初登場の数（記録から機械的に作る文）
+const shortTitle = (cid: string) => { const w = workOf(cid)!; return `${w.code}（${w.title.length > 24 ? w.title.slice(0, 24) + '…' : w.title}）`; };
+const moves = DEPTS.map((dept) => {
+  const list = daily[latestDay][dept].slice(0, DEPTH[dept]);
+  const ups = list.map((cid, i) => ({ cid, rank: i + 1, m: moveOf(cid, dept, i + 1) })).filter((x) => x.m.kind === 'up').sort((a, b) => b.m.n! - a.m.n!);
+  const news = list.filter((cid, i) => moveOf(cid, dept, i + 1).kind === 'new');
+  return { dept, top: list[0], topMove: moveOf(list[0], dept, 1), up: ups[0], news: news.length, bestNew: news[0] ? { cid: news[0], rank: list.indexOf(news[0]) + 1 } : undefined };
+});
 const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay].sogo.indexOf(cid) + 1, work: workOf(cid)!, stats: [{ label: '発売日', value: `${mdJp(workOf(cid)!.date)}（${weekday(workOf(cid)!.date)}）` }] })).filter((row) => row.rank > 0 && row.work?.hasPage).slice(0, 10);
 ---
-<Base title="今日の番付" description={`${jpDate(latestDay)}のFANZA人気順から作った、総合・予約・新作・企画・素人・VRの5部門の番付。前日からの上がり下がり、初登場、作品ごとの最高位と順位の推移を毎日記録しています。`} pageType="トップ">
+<Base title={`今日のAV人気ランキング（FANZA）｜${mdJp(latestDay)}の番付`} description={`${jpDate(latestDay)}のFANZA人気順から作った、総合・予約・新作・企画・素人・VRの5部門の番付。前日からの上がり下がり、初登場、作品ごとの最高位と順位の推移を毎日記録しています。`} pageType="トップ">
   <section class="hero">
-    <h1>AV番付｜{jpDate(latestDay)}（{weekday(latestDay)}）の番付</h1>
+    <h1>今日のAV人気ランキング｜{jpDate(latestDay)}（{weekday(latestDay)}）のAV番付</h1>
     <p>FANZAの人気順を毎日記録して、5つの部門の番付にしています。作品ごとの初登場・最高位・順位の推移は、作品名から見られます。</p>
     <div class="hero__stats">
       <span><b>{rankDays.length}</b>日分の記録（{mdJp(rankDays[0])}から）</span>
@@ -38,6 +46,20 @@ const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay
       {weekLabel(currentWeek)}の毎日の順位を点数にして足し上げます（<a href="/method">番付の決め方</a>）。いま{currentWeek.days.length}日分を集計中です。
     </div>
   )}
+
+  <section class="section">
+    <h2>今日の動き<small>{prevDay ? `${mdJp(prevDay)}の記録と比べて` : ''}</small></h2>
+    <ul class="moves">
+      {moves.map((x) => (
+        <li>
+          <b>{DEPT_NAME[x.dept]}</b>：1位は<a href={`/v/${workOf(x.top)!.slug}`}>{shortTitle(x.top)}</a>
+          {x.topMove.kind === 'same' ? '（前日も1位）' : x.topMove.kind === 'new' ? '（初登場で1位）' : x.topMove.kind === 'up' ? `（${x.topMove.n}つ上がって1位）` : ''}。
+          {x.up && <>いちばん上がったのは<a href={`/v/${workOf(x.up.cid)!.slug}`}>{workOf(x.up.cid)!.code}</a>（{x.up.m.n}上げて{x.up.rank}位）。</>}
+          {x.news > 0 && <>初登場は{x.news}作品{x.bestNew && <>で、いちばん上は<a href={`/v/${workOf(x.bestNew.cid)!.slug}`}>{workOf(x.bestNew.cid)!.code}</a>の{x.bestNew.rank}位</>}。</>}
+        </li>
+      ))}
+    </ul>
+  </section>
 
   <div class="dept-grid">
     {DEPTS.map((dept) => (

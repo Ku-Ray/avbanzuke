@@ -41,5 +41,7 @@ writeFileSync('dist/sitemap-index.xml', `<?xml version="1.0" encoding="UTF-8"?>\
 writeFileSync('dist/robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${HOST}/sitemap-index.xml\n`);
 for (const error of errors.slice(0, 20)) console.error(`sitemap: ${error}`);
 if (errors.length) { console.error(`sitemap: canonical の外れ ${errors.length}件`); process.exit(1); }
-if (groups.works.length !== Object.keys(model.works).length) { console.error(`sitemap: 作品 ${groups.works.length} ≠ 台帳 ${Object.keys(model.works).length}`); process.exit(1); }
+// 12-12〜 作品の一部は noindex（記録が浅い作品）。サイトマップの作品＋noindex の作品＝台帳の作品数
+const noindexWorks = htmlFiles('dist').filter((f) => pathOf(f).startsWith('/v/') && /<meta name="robots" content="noindex/.test(readFileSync(f, 'utf8'))).length;
+if (groups.works.length + noindexWorks !== Object.keys(model.works).length || groups.works.length === 0) { console.error(`sitemap: 作品 ${groups.works.length}＋noindex ${noindexWorks} ≠ 台帳 ${Object.keys(model.works).length}`); process.exit(1); }
 console.log(`sitemap: ${Object.entries(groups).map(([name, urls]) => `${name} ${urls.length}`).join('・')}`);

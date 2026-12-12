@@ -116,6 +116,14 @@ for (const work of works) for (const ref of work.actresses) {
   actressMap.set(ref.id, entry);
 }
 export const actresses = [...actressMap.values()].filter((actress) => actress.works.length >= 2);
+// index にする作品（12-12 Ray のシート 9行目「最初は数百ページ・記録が溜まるにつれ段階的に増やす」）
+// どこかの部門で番付入り INDEX_DAYS 日以上、または最高 INDEX_BEST 位以内。残りはページは置くが noindex（サイトマップにも出さない）
+export const INDEX_DAYS = 5;
+export const INDEX_BEST = 30;
+export const isIndexable = (cid: string) => Object.values(stats[cid]?.depts ?? {}).some((d) => d?.best && (d.days >= INDEX_DAYS || d.best.rank <= INDEX_BEST));
+// 女優ページは index にする作品が INDEX_JOYU 本以上のときだけ index
+export const INDEX_JOYU = 2;
+export const isActressIndexable = (actress: Actress) => actress.works.filter((w) => isIndexable(w.cid)).length >= INDEX_JOYU;
 // 女優ごとの記録（prepare.mjs の actressFacts）
 export const actressFacts: Record<string, { catalog: number; daily: { inN: number; best: number | null }[] }> = model.actressFacts ?? {};
 // 女優の中の順位：番付入りの作品数 → 番付入りの日数の合計（女優ページのある女優の中で）

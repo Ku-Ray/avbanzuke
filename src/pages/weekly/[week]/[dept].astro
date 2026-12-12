@@ -24,13 +24,29 @@ const rows: Row[] = (week.depts[dept] ?? []).map((row) => ({
   ],
 })).filter((row) => row.work);
 const top = rows[0]?.work;
+// 週の動き（12-12 シート 11行目）：1位・点数・初登場・いちばん上がった作品（記録から機械的に作る文）
+const raw = week.depts[dept] ?? [];
+const newRows = raw.filter((r) => r.isNew);
+const riser = raw.filter((r) => r.prev && r.prev > r.rank).sort((a, b) => (b.prev! - b.rank) - (a.prev! - a.rank))[0];
+const fullDays = raw.filter((r) => r.days === week.days.length).length;
 ---
-<Base title={`週間${DEPT_NAME[dept]}番付 ${weekLabel(week)}`} description={`${weekLabel(week)}の週間${DEPT_NAME[dept]}番付（${DEPT_NOTE[dept]}）。7日間のFANZA人気順を点数にして足し上げた100位まで。1位は${top?.code}。先週の順位・在位週数・最高位つき。`} crumbs={[{ name: '週間番付', path: '/weekly' }, { name: `${weekLabel(week)} ${DEPT_NAME[dept]}` }]} pageType="週間">
+<Base title={`AV 人気ランキング 週間（${DEPT_NAME[dept]}）｜${weekLabel(week)}の週間番付`} description={`${weekLabel(week)}の週間${DEPT_NAME[dept]}番付（${DEPT_NOTE[dept]}）。7日間のFANZA人気順を点数にして足し上げた100位まで。1位は${top?.code}。先週の順位・在位週数・最高位つき。`} crumbs={[{ name: '週間番付', path: '/weekly' }, { name: `${weekLabel(week)} ${DEPT_NAME[dept]}` }]} pageType="週間">
   <h1>週間{DEPT_NAME[dept]}番付｜{weekLabel(week)}</h1>
   <p class="lead">{DEPT_NOTE[dept]}の、{weekLabel(week)}の{week.days.length}日分の記録から。{mdJp(week.published)}発表。点数＝毎日の部門の中の順位を 1位＝100点〜100位＝1点 にして足したもの。NEW＝この部門の週間番付に初めて入った作品。</p>
   <nav class="tabs" aria-label="部門">
     {DEPTS.map((d) => <a href={weekPath(id, d)} aria-current={d === dept ? 'page' : undefined}>{DEPT_NAME[d]}</a>)}
   </nav>
+  {raw.length > 0 && (
+    <section class="section">
+      <h2>この週の動き</h2>
+      <ul class="moves">
+        <li>1位は<a href={`/v/${top!.slug}`}>{top!.code}</a>（{raw[0].points}点・{raw[0].days}日番付入り・最高{raw[0].best}位）。2位との差は{raw[0].points - (raw[1]?.points ?? 0)}点。</li>
+        <li>初めて週間番付に入った作品は{newRows.length}作品{newRows[0] && <>。いちばん上は<a href={`/v/${workOf(newRows[0].cid)?.slug}`}>{workOf(newRows[0].cid)?.code}</a>の{newRows[0].rank}位</>}。</li>
+        {riser && <li>先週からいちばん上がったのは<a href={`/v/${workOf(riser.cid)?.slug}`}>{workOf(riser.cid)?.code}</a>（{riser.prev}位→{riser.rank}位）。</li>}
+        <li>{week.days.length}日すべて番付に入っていた作品は{fullDays}作品。</li>
+      </ul>
+    </section>
+  )}
   <section class="section">
     <h2>{weekLabel(week)}<small>{DEPT_NAME[dept]}・100位まで</small></h2>
     <RankTable rows={rows} moveLabel="先週" />
