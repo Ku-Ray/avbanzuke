@@ -116,6 +116,18 @@ for (const work of works) for (const ref of work.actresses) {
   actressMap.set(ref.id, entry);
 }
 export const actresses = [...actressMap.values()].filter((actress) => actress.works.length >= 2);
+// 女優ごとの記録（prepare.mjs の actressFacts）
+export const actressFacts: Record<string, { catalog: number; daily: { inN: number; best: number | null }[] }> = model.actressFacts ?? {};
+// 女優の中の順位：番付入りの作品数 → 番付入りの日数の合計（女優ページのある女優の中で）
+const actressScore = (actress: Actress) => {
+  const hs = actress.works.map((work) => headline(work.cid)).filter((h) => h?.stat.best);
+  return { works: hs.length, days: hs.reduce((sum, h) => sum + h!.stat.days, 0) };
+};
+let actressOrder: string[] | undefined;
+export const actressRankOf = (id: string) => {
+  actressOrder ??= actresses.map((a) => ({ id: a.id, ...actressScore(a) })).sort((a, b) => b.works - a.works || b.days - a.days).map((a) => a.id);
+  return { rank: actressOrder.indexOf(id) + 1, n: actressOrder.length };
+};
 export const hasActressPage = new Set(actresses.map((actress) => actress.id));
 
 // 成績のまとめ

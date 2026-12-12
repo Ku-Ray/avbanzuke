@@ -50,4 +50,16 @@ const thin = pages.filter((p) => p.facts < MIN_FACTS);
 console.log(`originality: 作品 ${pages.length}・自前の事実 最少${sorted[0]}／下位10% ${q(0.1)}／中央 ${q(0.5)}・近さ 中央 ${sims[Math.floor(sims.length / 2)]?.toFixed(2)}／最大 ${maxSim.toFixed(2)}（${maxPair}）`);
 if (thin.length) console.error(`originality: 自前の事実が${MIN_FACTS}未満 ${thin.length}ページ（例 ${thin.slice(0, 5).map((p) => `${p.path}=${p.facts}`).join('・')}）`);
 if (maxSim > MAX_SIM) console.error(`originality: 近すぎる組 ${maxSim.toFixed(2)} > ${MAX_SIM}`);
-if (thin.length || maxSim > MAX_SIM) process.exit(1);
+// 女優ページ：「まとめ」から最後の注までの自前の数字の種類
+const MIN_JOYU = Number(process.env.MIN_JOYU ?? 18);
+const joyu = htmlFiles('dist').filter((f) => pathOf(f).startsWith('/joyu/')).map((file) => {
+  const html = readFileSync(file, 'utf8');
+  const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+  const own = strip(main.replace(/<td class="rt-work"[\s\S]*?<\/td>/g, ' '));
+  return { path: pathOf(file), facts: new Set(own.match(/\d[\d,]*\s*(?:位|日|作品|人|%)/g) ?? []).size };
+});
+const jf = joyu.map((p) => p.facts).sort((a, b) => a - b);
+const thinJ = joyu.filter((p) => p.facts < MIN_JOYU);
+console.log(`originality: 女優 ${joyu.length}・自前の事実 最少${jf[0]}／中央 ${jf[Math.floor(jf.length / 2)]}`);
+if (thinJ.length) console.error(`originality: 女優ページの自前の事実が${MIN_JOYU}未満 ${thinJ.length}ページ（例 ${thinJ.slice(0, 5).map((p) => `${p.path}=${p.facts}`).join('・')}）`);
+if (thin.length || maxSim > MAX_SIM || thinJ.length) process.exit(1);

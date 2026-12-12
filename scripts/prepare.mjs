@@ -252,6 +252,38 @@ for (const cid of pageCids) {
 
 // ---------- 6. 書き出し ----------
 const deptRows = (day, dept, depth) => days[day].depts[dept].slice(0, depth);
+// ---------- 6. 女優ごとの記録（ページを作る作品に出ている女優だけ） ----------
+// catalog＝最新の記録にある出演作（直近1年＋発売前・素人フロアを除く）・daily＝記録した日ごとの「番付に入っていた作品数」と「総合の最高順位」
+const actressFacts = {};
+{
+  const want = new Set(pageCids.flatMap((cid) => (meta[cid].actresses ?? []).map((a) => String(a.id))));
+  const cidsOf = new Map();
+  for (const work of latestArchive) {
+    if (work.floor === 'videoc') continue;
+    for (const a of work.actresses ?? []) {
+      const id = String(a.id);
+      if (!want.has(id)) continue;
+      const list = cidsOf.get(id) ?? [];
+      list.push(work.cid);
+      cidsOf.set(id, list);
+    }
+  }
+  for (const id of want) {
+    const cids = cidsOf.get(id) ?? [];
+    const daily = rankDays.map((day) => {
+      let inN = 0, best = null;
+      for (const cid of cids) {
+        if (DEPTS.some((dept) => (posOf[day][dept].get(cid) ?? 999) <= DEPTH[dept])) inN += 1;
+        const pos = days[day].sogoPos[cid];
+        if (pos && (best === null || pos < best)) best = pos;
+      }
+      return { inN, best };
+    });
+    const lastPos = cids.map((cid) => [cid, days[rankDays.at(-1)].sogoPos[cid]]).filter(([, pos]) => pos).sort((x, y) => x[1] - y[1]);
+    actressFacts[id] = { catalog: cids.length, ranked: lastPos.length, daily };
+  }
+}
+
 const model = {
   builtAt: new Date().toISOString(),
   today: todayJst,
@@ -268,6 +300,7 @@ const model = {
   slugs: pageSlugs,
   works: Object.fromEntries(pageCids.map((cid) => [cid, meta[cid]])),
   stats,
+  actressFacts,
   // 今日と前日の部門別の番付（番付の深さまで）
   daily: Object.fromEntries([rankDays.at(-1), rankDays.at(-2)].filter(Boolean).map((day) => [day, Object.fromEntries(DEPTS.map((dept) => [dept, deptRows(day, dept, DEPTH[dept])]))])),
   weekly,
