@@ -209,8 +209,8 @@ h1, h2, h3 { line-height: 1.4; }
 @media (max-width: 600px) { .moves { grid-template-columns: 1fr 1fr; gap: 8px; } .mv { padding: 8px; } .mv__top img { width: 40px; height: 55px; } }
 
 /* ロゴ画像（12-12 Ray 作） */
-.logo__img { display: block; height: 44px; width: auto; }
-@media (min-width: 1024px) { .logo__img { height: 50px; } }
+.logo__img { display: block; height: 60px; width: auto; }
+@media (min-width: 1024px) { .logo__img { height: 68px; } }
 
 /* 女優番付・推し */
 .oshi-btn { border: 1px solid var(--line); background: #fff; color: #c9a000; font-size: 18px; line-height: 1; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
