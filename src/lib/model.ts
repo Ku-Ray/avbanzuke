@@ -178,3 +178,31 @@ export const weekLabel = (week: { monday: string; sunday: string }) => `${mdJp(w
 export const weekPath = (id: string, dept: Dept = 'sogo') => `/weekly/${id}/${dept}`;
 export const q = (title: string, n = 24) => `『${title.length > n ? `${title.slice(0, n).trim()}…` : title}』`;
 export const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+// ---------- 女優番付（12-12 Ray「AV女優番付・推しをウォッチ」） ----------
+// その日の総合番付（100位まで）に入った出演作（FANZA に記載の女優）の点数（1位100点〜100位1点）の合計で並べる。
+// 同点は、いちばん上の作品の順位 → 作品数 → 名前の順。共演作は出演者みんなに同じ点
+export interface ActressRankRow { id: string; name: string; points: number; works: { cid: string; rank: number }[]; rank: number }
+export const actressBanzukeOf = (day: string): ActressRankRow[] => {
+  const map = new Map<string, Omit<ActressRankRow, 'rank'>>();
+  (daily[day]?.sogo ?? []).slice(0, 100).forEach((cid, i) => {
+    const work = workOf(cid);
+    for (const a of work?.actresses ?? []) {
+      const row = map.get(a.id) ?? { id: a.id, name: a.name, points: 0, works: [] };
+      row.points += 100 - i;
+      row.works.push({ cid, rank: i + 1 });
+      map.set(a.id, row);
+    }
+  });
+  return [...map.values()]
+    .sort((a, b) => b.points - a.points || a.works[0].rank - b.works[0].rank || b.works.length - a.works.length || a.name.localeCompare(b.name))
+    .map((row, i) => ({ ...row, rank: i + 1 }));
+};
+export const actressBanzuke = actressBanzukeOf(latestDay);
+const prevActressRank = new Map(prevDay ? actressBanzukeOf(prevDay).map((row) => [row.id, row.rank]) : []);
+export const actressMove = (id: string, rank: number): Move => {
+  const prev = prevActressRank.get(id);
+  if (!prevDay) return { kind: 'same' };
+  if (!prev) return { kind: 'new' };
+  return prev > rank ? { kind: 'up', n: prev - rank } : prev < rank ? { kind: 'down', n: rank - prev } : { kind: 'same' };
+};

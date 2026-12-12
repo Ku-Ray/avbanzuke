@@ -1,0 +1,39 @@
+---
+// AV女優番付（12-12）：今日の総合番付に入った出演作の点数の合計で女優を並べる。☆で「推し」に入れて /oshi で毎日の順位を見られる
+import Base from '../../layouts/Base.astro';
+import { actressBanzuke, actressMove, actressProfiles, hasActressPage, workOf, latestDay, prevDay, jpDate, mdJp, weekday } from '../../lib/model';
+const rows = actressBanzuke.slice(0, 100);
+const moveText = (id: string, rank: number) => { const m = actressMove(id, rank); return m.kind === 'up' ? `↑${m.n}` : m.kind === 'down' ? `↓${m.n}` : m.kind === 'new' ? 'IN' : '→'; };
+const top = rows[0];
+---
+<Base title={`AV女優番付（人気ランキング）｜${mdJp(latestDay)}のFANZA人気順から`} description={`${jpDate(latestDay)}のFANZA人気順の総合番付から作ったAV女優のランキング。出演作の順位を点数にして合計。1位は${top?.name}（${top?.points}点）。前日比つき。☆で推しに入れると毎日の順位を追えます。`} crumbs={[{ name: 'AV女優番付' }]} pageType="女優番付">
+  <h1>AV女優番付｜{jpDate(latestDay)}（{weekday(latestDay)}）</h1>
+  <p class="lead">その日の総合番付（FANZAの人気順の100位まで）に入った出演作を、1位＝100点〜100位＝1点にして女優ごとに足した順位です。共演作は出演者みんなに同じ点。FANZAに出演者として記載のある女優だけ。{prevDay && `前日比は${mdJp(prevDay)}の記録との比較（IN＝前日は圏外）。`}☆を押すと<a href="/oshi">推し</a>に入り、毎日の順位をまとめて見られます。</p>
+  <section class="section">
+    <h2>今日の女優番付<small>{rows.length}人</small></h2>
+    <div class="table-scroll">
+      <table class="rank-table actress-table">
+        <thead><tr><th>順位</th><th class="rt-move">前日比</th><th class="rt-img"></th><th>女優</th><th>点数</th><th>推し</th></tr></thead>
+        <tbody>
+          {rows.map((row) => {
+            const img = actressProfiles[row.id]?.image;
+            const best = workOf(row.works[0].cid)!;
+            return (
+              <tr>
+                <td class={`rt-rank${row.rank <= 3 ? ' is-top' : ''}`}>{row.rank}</td>
+                <td class="rt-move">{moveText(row.id, row.rank)}</td>
+                <td class="rt-img">{img && <img src={img} alt="" width="48" height="48" loading="lazy" style="border-radius:50%;object-fit:cover;width:44px;height:44px" />}</td>
+                <td>
+                  <b>{hasActressPage.has(row.id) ? <a href={`/joyu/${row.id}`}>{row.name}</a> : row.name}</b>
+                  <div class="muted" style="font-size:12px">{row.works.length}作品・最高 <a href={`/v/${best.slug}`}>{best.code}</a> {row.works[0].rank}位</div>
+                </td>
+                <td><b>{row.points}</b>点</td>
+                <td><button type="button" class="oshi-btn" data-oshi={row.id} data-name={row.name} aria-label={`${row.name}を推しに入れる`}>☆</button></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</Base>

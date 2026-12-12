@@ -211,3 +211,22 @@ h1, h2, h3 { line-height: 1.4; }
 /* ロゴ画像（12-12 Ray 作） */
 .logo__img { display: block; height: 44px; width: auto; }
 @media (min-width: 1024px) { .logo__img { height: 50px; } }
+
+/* 女優番付・推し */
+.oshi-btn { border: 1px solid var(--line); background: #fff; color: #c9a000; font-size: 18px; line-height: 1; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+.oshi-btn.is-on { background: #fff8d6; border-color: #e6c200; }
+.oshi-btn--wide { margin-top: 6px; }
+.actress-table td { vertical-align: middle; }
+.oshi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.oshi-card { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: #fff; font-size: 13.5px; }
+.oshi-card img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; }
+.oshi-card > div { flex: 1; }
+.oshi-rank { color: var(--red); font-size: 18px; }
+.oshi-card .up { color: var(--red); font-weight: 700; }
+.joyu-top { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
+.joyu-top li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.joyu-top .rt-rank { width: 1.6em; text-align: center; font-weight: 800; color: var(--red); }
+.joyu-top img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.joyu-top__name { flex: 1; font-weight: 700; display: flex; flex-direction: column; }
+.joyu-top__name small { font-weight: 400; color: var(--sub); font-size: 12px; }
+.actress-table td:nth-child(5) { white-space: nowrap; }

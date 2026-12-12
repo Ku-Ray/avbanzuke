@@ -1,0 +1,33 @@
+---
+// 推し（12-12）：☆を押した女優の今日の女優番付の順位をまとめて見る。端末の中（localStorage）だけに保存・ログインなし
+import Base from '../layouts/Base.astro';
+import { jpDate, latestDay } from '../lib/model';
+---
+<Base title="推しの順位" description="☆を押した女優の、今日のAV女優番付の順位をまとめて見られます。" crumbs={[{ name: '推しの順位' }]} noindex pageType="推し">
+  <h1>推しの順位｜{jpDate(latestDay)}</h1>
+  <p class="lead"><a href="/joyu">AV女優番付</a>や女優のページの ☆ を押すと、ここに入ります。保存はこの端末のブラウザの中だけです。</p>
+  <section class="section">
+    <div id="oshi-list"><p class="muted">まだ推しがいません。<a href="/joyu">AV女優番付</a>から ☆ を押してください。</p></div>
+  </section>
+  <script is:inline>
+    (async () => {
+      const ids = JSON.parse(localStorage.getItem('oshi') || '[]');
+      if (!ids.length) return;
+      const data = await (await fetch('/oshi.json')).json();
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const mv = (m) => !m ? '' : m.kind === 'up' ? `<span class="up">↑${m.n}</span>` : m.kind === 'down' ? `↓${m.n}` : m.kind === 'new' ? 'IN' : '→';
+      const rows = ids.map((id) => [id, data.a[id]]).filter(([, a]) => a).sort((x, y) => (x[1].r ?? 9999) - (y[1].r ?? 9999));
+      document.getElementById('oshi-list').innerHTML = '<div class="oshi-grid">' + rows.map(([id, a]) => `
+        <div class="oshi-card">
+          ${a.i ? `<img ${'src'}="${esc(a.i)}" alt="" width="56" height="56">` : ''}
+          <div>
+            <b>${a.pg ? `<a href="${'/joyu/' + esc(id)}">${esc(a.n)}</a>` : esc(a.n)}</b>
+            <div>${a.r ? `女優番付 <b class="oshi-rank">${a.r}位</b> ${mv(a.m)}・${a.p}点` : '<span class="muted">今日は番付外</span>'}</div>
+            ${a.b ? `<div class="muted">最高 <a href="${'/v/' + esc(a.b.s)}">${esc(a.b.c)}</a> 総合${a.b.r}位（${a.w}作品）</div>` : ''}
+          </div>
+          <button type="button" class="oshi-btn is-on" data-oshi="${esc(id)}" data-name="${esc(a.n)}">★</button>
+        </div>`).join('') + '</div>';
+      window.dispatchEvent(new Event('oshi-render'));
+    })();
+  </script>
+</Base>

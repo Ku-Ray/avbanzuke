@@ -2,7 +2,7 @@
 // トップ＝今日の番付：5部門の上位10・前日比・NEW。週間番付の発表（または最初の発表の案内）・今週発売の作品の順位
 import Base from '../layouts/Base.astro';
 import RankTable, { type Row } from '../components/RankTable.astro';
-import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, thumbOf, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
+import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, thumbOf, actressBanzuke, actressMove, actressProfiles, hasActressPage, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
 
 const rowsOf = (dept: Dept, n: number): Row[] =>
   daily[latestDay][dept].slice(0, n).map((cid, i) => ({
@@ -71,6 +71,25 @@ const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay
         );
       })}
     </div>
+  </section>
+
+  <section class="section">
+    <h2>AV女優番付<small>総合番付の出演作の点数の合計・上位10</small></h2>
+    <ol class="joyu-top">
+      {actressBanzuke.slice(0, 10).map((row) => {
+        const m = actressMove(row.id, row.rank);
+        const img = actressProfiles[row.id]?.image;
+        return (
+          <li>
+            <span class="rt-rank">{row.rank}</span>
+            {img && <img src={img} alt="" width="44" height="44" loading="lazy" />}
+            <span class="joyu-top__name">{hasActressPage.has(row.id) ? <a href={`/joyu/${row.id}`}>{row.name}</a> : row.name}<small>{row.points}点{m.kind === 'up' ? `・↑${m.n}` : m.kind === 'new' ? '・IN' : ''}</small></span>
+            <button type="button" class="oshi-btn" data-oshi={row.id} data-name={row.name} aria-label={`${row.name}を推しに入れる`}>☆</button>
+          </li>
+        );
+      })}
+    </ol>
+    <p class="more"><a href="/joyu">AV女優番付を100位まで見る →</a>　<a href="/oshi">☆推しの順位</a></p>
   </section>
 
   <div class="dept-grid">

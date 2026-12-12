@@ -37,6 +37,8 @@ const NAV = [
   ['/banzuke/kikaku', '企画・素人'],
   ['/banzuke/vr', 'VR'],
   ['/weekly', '週間番付'],
+  ['/joyu', '女優番付'],
+  ['/oshi', '☆推し'],
   ['/method', '番付の決め方'],
 ];
 ---
@@ -116,6 +118,20 @@ const NAV = [
           if (!m) { location.href = '/search?q=' + encodeURIComponent(raw); return; }
           location.href = '/v/' + m[1] + '-' + m[2].padStart(3, '0') + m[3];
         });
+        // 推し（☆）：端末の中（localStorage 'oshi'）に女優 ID を保存。☆/★ の表示をそろえる
+        var oshiGet = function () { try { return JSON.parse(localStorage.getItem('oshi') || '[]'); } catch (e) { return []; } };
+        var oshiPaint = function () { var ids = oshiGet(); document.querySelectorAll('[data-oshi]').forEach(function (b) { var on = ids.indexOf(b.dataset.oshi) >= 0; b.classList.toggle('is-on', on); b.textContent = on ? '★' : '☆'; }); };
+        document.addEventListener('click', function (event) {
+          var b = event.target.closest && event.target.closest('[data-oshi]');
+          if (!b) return;
+          var ids = oshiGet(), id = b.dataset.oshi, i = ids.indexOf(id);
+          if (i >= 0) ids.splice(i, 1); else ids.push(id);
+          localStorage.setItem('oshi', JSON.stringify(ids));
+          if (typeof gtag === 'function') gtag('event', i >= 0 ? 'oshi_remove' : 'oshi_add', { page_type: document.body.dataset.pageType });
+          oshiPaint();
+        });
+        window.addEventListener('oshi-render', oshiPaint);
+        oshiPaint();
         // 作品ページのサンプル動画：押したときに DMM のプレイヤーを読み込む（最初は iframe を置かない）
         document.addEventListener('click', function (event) {
           var play = event.target.closest && event.target.closest('[data-sample-play]');

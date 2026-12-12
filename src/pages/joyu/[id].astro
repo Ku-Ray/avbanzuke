@@ -2,7 +2,7 @@
 // 女優の番付成績（番付入りの作品が2本以上）：作品ごとの成績の表・予約中の作品
 import Base from '../../layouts/Base.astro';
 import RankTable, { type Row } from '../../components/RankTable.astro';
-import { isActressIndexable, actresses, actressProfiles, actressFacts, actressRankOf, rankDays, totals, headline, DEPT_NAME, isUpcoming, jpDate, mdJp, md, latestDay, type Actress } from '../../lib/model';
+import { actressBanzuke, isActressIndexable, actresses, actressProfiles, actressFacts, actressRankOf, rankDays, totals, headline, DEPT_NAME, isUpcoming, jpDate, mdJp, md, latestDay, type Actress } from '../../lib/model';
 
 export function getStaticPaths() {
   return actresses.map((actress) => ({ params: { id: actress.id }, props: { actress } }));
@@ -26,6 +26,7 @@ const toRow = (e: (typeof scored)[number], i: number): Row => ({
   ],
 });
 const facts = actressFacts[actress.id];
+const todayRow = actressBanzuke.find((r) => r.id === actress.id);
 const place = actressRankOf(actress.id);
 const share = facts?.catalog ? Math.round((scored.length / facts.catalog) * 1000) / 10 : null;
 const measure = profile && [profile.height && `${profile.height}cm`, profile.bust && `B${profile.bust}${profile.cup ? `（${profile.cup}）` : ''}`, profile.waist && `W${profile.waist}`, profile.hip && `H${profile.hip}`].filter(Boolean).join('・');
@@ -35,6 +36,7 @@ const measure = profile && [profile.height && `${profile.height}cm`, profile.bus
     {profile?.image && <img src={profile.image} alt={actress.name} width="100" height="100" />}
     <div>
       <h1 style="margin:0">{actress.name}の人気作品ランキング</h1>
+      <button type="button" class="oshi-btn oshi-btn--wide" data-oshi={actress.id} data-name={actress.name}>☆</button> <a href="/oshi" style="font-size:13px">推しに入れて毎日の順位を見る</a>
       {actress.ruby && <div class="muted">{actress.ruby}</div>}
       {measure && <div class="muted">{measure}</div>}
     </div>
@@ -60,6 +62,7 @@ const measure = profile && [profile.height && `${profile.height}cm`, profile.bus
     <h2>記録から分かること</h2>
     <table class="price-table">
       <tbody>
+        <tr><th style="width:auto">今日の<a href="/joyu">AV女優番付</a></th><td>{todayRow ? <><b>{todayRow.rank}位</b>（{todayRow.points}点・{todayRow.works.length}作品）</> : '番付外'}</td></tr>
         <tr><th style="width:auto">女優の中の順位（番付入りの作品数の順）</th><td><b>{place.rank}位</b>／{place.n}人</td></tr>
         {facts?.catalog ? <tr><th style="width:auto">記録している出演作（直近1年＋発売前）のうち番付入り</th><td><b>{scored.length}作品</b>／{facts.catalog}作品（{share}%）</td></tr> : null}
         <tr><th style="width:auto">いちばん長く番付にいた作品</th><td>{(() => { const long = [...scored].sort((a, b) => b.h.stat.days - a.h.stat.days)[0]; return <><a href={`/v/${long.work.slug}`}>{long.work.code}</a>・{long.h.stat.days}日（{DEPT_NAME[long.h.dept]}）</>; })()}</td></tr>
