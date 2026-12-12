@@ -58,9 +58,9 @@ const samples = (work.samples ?? []).slice(0, 12);
           </button>
         </div>
       ) : (
-        <a class="work-media sample-video__poster" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の画像" data-cid={work.slug}>
+        <a class="work-media work-media--out" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の画像" data-cid={work.slug}>
           <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
-          <span>▶ FANZAでサンプルを見る</span>
+          <span class="work-media__cap">FANZA（外部サイト）の作品ページでサンプル動画を見る ↗</span>
         </a>
       )}
     </div>
@@ -91,7 +91,7 @@ const samples = (work.samples ?? []).slice(0, 12);
           {work.genres.length > 0 && <tr><th>ジャンル</th><td>{work.genres.map((g) => g.name).join('・')}</td></tr>}
         </tbody>
       </table>
-      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の上" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>FANZA（DMM）の作品ページへ</small></a>
+      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の上" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
     </div>
   </div>
 
@@ -213,8 +213,8 @@ const samples = (work.samples ?? []).slice(0, 12);
     <section class="section">
       <h2>サンプル画像<small>FANZA公式</small></h2>
       <div class="samples">{samples.map((src) => <img src={src.replace(/jp-(\d+)\.jpg$/, "-$1.jpg")} alt="" loading="lazy" decoding="async" width="300" height="200" />)}</div>
-      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>{work.code}・FANZA（DMM）の作品ページへ</small></a>
+      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>{work.code}・外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
     </section>
   )}
-  {samples.length === 0 && <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>{work.code}・FANZA（DMM）の作品ページへ</small></a>}
+  {samples.length === 0 && <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>{work.code}・外部サイト FANZA（DMM）の作品ページへ ↗</small></a>}
 </Base>
