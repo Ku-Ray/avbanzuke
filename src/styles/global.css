@@ -190,6 +190,20 @@ h1, h2, h3 { line-height: 1.4; }
 .site-footer a { color: #ddd; }
 .site-footer__links a { margin-right: 16px; }
 
-/* 今日の動き */
-.moves { margin: 0; padding-left: 1.1em; font-size: 14.5px; }
-.moves li { margin: 0 0 8px; }
+/* 今日の動き：部門ごとのカード */
+.moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.mv { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fff; font-size: 13px; }
+.mv__dept { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+.mv__dept a { color: var(--ink); }
+.mv__top { display: flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none !important; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.mv__top img { width: 48px; height: 66px; object-fit: cover; border-radius: 3px; flex: none; }
+.mv__top > span { display: flex; flex-direction: column; gap: 2px; }
+.mv__label { color: var(--red); font-weight: 800; font-size: 12px; }
+.mv__top b { font-size: 15px; }
+.mv__badge { align-self: flex-start; background: #f2f2f2; border-radius: 3px; padding: 0 6px; font-size: 12px; font-weight: 700; }
+.mv__badge.is-new { background: var(--red); color: #fff; }
+.mv__list { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin: 8px 0 0; }
+.mv__list dt { color: var(--sub); }
+.mv__list dd { margin: 0; }
+.mv .up { color: var(--red); font-weight: 700; }
+@media (max-width: 600px) { .moves { grid-template-columns: 1fr 1fr; gap: 8px; } .mv { padding: 8px; } .mv__top img { width: 40px; height: 55px; } }

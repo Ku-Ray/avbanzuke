@@ -2,7 +2,7 @@
 // トップ＝今日の番付：5部門の上位10・前日比・NEW。週間番付の発表（または最初の発表の案内）・今週発売の作品の順位
 import Base from '../layouts/Base.astro';
 import RankTable, { type Row } from '../components/RankTable.astro';
-import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
+import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, thumbOf, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
 
 const rowsOf = (dept: Dept, n: number): Row[] =>
   daily[latestDay][dept].slice(0, n).map((cid, i) => ({
@@ -49,16 +49,28 @@ const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay
 
   <section class="section">
     <h2>今日の動き<small>{prevDay ? `${mdJp(prevDay)}の記録と比べて` : ''}</small></h2>
-    <ul class="moves">
-      {moves.map((x) => (
-        <li>
-          <b>{DEPT_NAME[x.dept]}</b>：1位は<a href={`/v/${workOf(x.top)!.slug}`}>{shortTitle(x.top)}</a>
-          {x.topMove.kind === 'same' ? '（前日も1位）' : x.topMove.kind === 'new' ? '（初登場で1位）' : x.topMove.kind === 'up' ? `（${x.topMove.n}つ上がって1位）` : ''}。
-          {x.up && <>いちばん上がったのは<a href={`/v/${workOf(x.up.cid)!.slug}`}>{workOf(x.up.cid)!.code}</a>（{x.up.m.n}上げて{x.up.rank}位）。</>}
-          {x.news > 0 && <>初登場は{x.news}作品{x.bestNew && <>で、いちばん上は<a href={`/v/${workOf(x.bestNew.cid)!.slug}`}>{workOf(x.bestNew.cid)!.code}</a>の{x.bestNew.rank}位</>}。</>}
-        </li>
-      ))}
-    </ul>
+    <div class="moves">
+      {moves.map((x) => {
+        const top = workOf(x.top)!;
+        return (
+          <div class="mv">
+            <div class="mv__dept"><a href={`/banzuke/${x.dept}`}>{DEPT_NAME[x.dept]}</a></div>
+            <a class="mv__top" href={`/v/${top.slug}`}>
+              <img src={thumbOf(top)} alt="" width="48" height="66" loading="lazy" />
+              <span>
+                <span class="mv__label">1位</span>
+                <b>{top.code}</b>
+                <span class={`mv__badge${x.topMove.kind === 'new' ? ' is-new' : ''}`}>{x.topMove.kind === 'same' ? '連続1位' : x.topMove.kind === 'new' ? '初登場' : x.topMove.kind === 'up' ? `↑${x.topMove.n}` : '再登場'}</span>
+              </span>
+            </a>
+            <dl class="mv__list">
+              {x.up && <><dt>急上昇</dt><dd><a href={`/v/${workOf(x.up.cid)!.slug}`}>{workOf(x.up.cid)!.code}</a> <span class="up">↑{x.up.m.n}</span> → {x.up.rank}位</dd></>}
+              <dt>初登場</dt><dd><b>{x.news}</b>作品{x.bestNew && <>（最高 <a href={`/v/${workOf(x.bestNew.cid)!.slug}`}>{workOf(x.bestNew.cid)!.code}</a> {x.bestNew.rank}位）</>}</dd>
+            </dl>
+          </div>
+        );
+      })}
+    </div>
   </section>
 
   <div class="dept-grid">
