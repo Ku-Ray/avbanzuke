@@ -181,6 +181,22 @@ const currentWeek = weekOf(latestDay);
 
 // ---------- 5. 作品ごとの成績 ----------
 const pageCids = Object.keys(pages).filter((cid) => meta[cid]);
+// 比べる仲間：最新の記録の日に順位のある全作品（素人フロアを除く）を、発売日・レーベル・メーカーで束ねて総合の順に
+const peers = { date: new Map(), label: new Map(), maker: new Map() };
+{
+  const lastDay = rankDays.at(-1);
+  const order = Object.entries(days[lastDay].sogoPos).sort((a, b) => a[1] - b[1]).map(([cid]) => cid);
+  for (const cid of order) {
+    const work = latestByCid.get(cid);
+    if (!work) continue;
+    for (const [key, val] of [['date', work.date], ['label', work.label?.id], ['maker', work.maker?.id]]) {
+      if (!val) continue;
+      const list = peers[key].get(val) ?? [];
+      list.push(cid);
+      peers[key].set(val, list);
+    }
+  }
+}
 const pageSlugs = Object.fromEntries(pageCids.map((cid) => [cid, slugOf(cid)]));
 writeFileSync(`${STORE}/slugs.json`, JSON.stringify(sortKeys(ownSlugs)));
 const stats = {};
@@ -212,6 +228,25 @@ for (const cid of pageCids) {
   }
   // グラフ：毎日の総合順位（記録に無い日は null）
   record.series = rankDays.map((day) => ({ day, pos: days[day].sogoPos[cid] ?? null, total: days[day].total }));
+  // 部門ごとの毎日の順位（記録の深さ KEEP まで・その外は null）
+  for (const dept of Object.keys(record.depts)) record.depts[dept].daily = rankDays.map((day) => posOf[day][dept].get(cid) ?? null);
+  // 比べた記録（最新の記録の日・総合の並びで）：同じ発売日の中・同じレーベルの中・同じメーカーの中の順位
+  const latestPos = days[rankDays.at(-1)].sogoPos[cid];
+  const cmp = {};
+  if (latestPos) {
+    for (const [key, val] of [['date', work.date], ['label', work.label?.id], ['maker', work.maker?.id]]) {
+      if (!val || (key !== 'date' && /^[-－ー\s]*$/.test((key === 'label' ? work.label?.name : work.maker?.name) ?? ''))) continue;
+      const group = peers[key].get(val) ?? [];
+      if (group.length >= 2) cmp[key] = { rank: group.indexOf(cid) + 1, n: group.length };
+    }
+  }
+  // 予約の番付に初めて入ったのは発売の何日前か・発売日の総合順位
+  const pre = record.depts.yoyaku?.first;
+  if (pre) cmp.preDays = diffDays(pre.day, work.date);
+  // 発売日の順位は、発売日（か翌日）の記録があるときだけ（記録より前に発売した作品は出さない）
+  const release = rankDays.find((day) => day >= work.date);
+  if (release && diffDays(work.date, release) <= 1 && days[release].sogoPos[cid]) cmp.release = { day: release, pos: days[release].sogoPos[cid] };
+  record.compare = cmp;
   stats[cid] = record;
 }
 

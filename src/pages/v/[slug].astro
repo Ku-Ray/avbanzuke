@@ -19,6 +19,18 @@ const bestSogo = series.filter((p) => p.pos).reduce<number | null>((min, p) => (
 const firstSeen = series.find((p) => p.pos)?.day;
 const weeksTotal = Math.max(0, ...rows.map((r) => r.stat.weeks));
 const upcoming = isUpcoming(work);
+// 検証（12-12 Ray「サンプル動画を見せるか、そのまま FANZA に遷移させるか」）：品番で半分に分ける（ページごとに固定）。GA4 の ab_sample で比べる
+const abSample = [...work.slug].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 2 === 0 ? 'play' : 'fanza';
+// 最新の順位は、最新の日に番付の中にいる部門（いちばん上の順位）を出す。どこにもいなければ成績の部門
+const nowDept = rows.filter((r) => r.stat.today).sort((a, b) => a.stat.today! - b.stat.today!)[0] ?? head;
+const sameFirst = head.stat.first!.day === head.stat.best!.day && head.stat.first!.rank === head.stat.best!.rank;
+const cmp = stat.compare ?? {};
+const cmpRows: [string, string][] = [];
+if (cmp.date) cmpRows.push([`同じ発売日（${mdJp(work.date)}）の作品の中`, `${cmp.date.rank}位／${cmp.date.n}作品`]);
+if (cmp.label && work.label) cmpRows.push([`同じレーベル（${work.label.name}）の中`, `${cmp.label.rank}位／${cmp.label.n}作品`]);
+if (cmp.maker && work.maker) cmpRows.push([`同じメーカー（${work.maker.name}）の中`, `${cmp.maker.rank}位／${cmp.maker.n}作品`]);
+if (cmp.preDays !== undefined) cmpRows.push(['予約の番付に初めて入った日', `発売の${cmp.preDays}日前`]);
+if (cmp.release) cmpRows.push([`発売日（${mdJp(cmp.release.day)}の記録）の総合順位`, `${cmp.release.pos.toLocaleString()}位`]);
 const price = priceStats(work.cid);
 
 // 同じ女優（FANZA に記載）・同じレーベルの番付入り作品（自分を除く・最高位の良い順に6本）
@@ -35,10 +47,10 @@ const description = `${work.code}${q(work.title, 28)}の番付の成績。${DEPT
 const castLabel = work.actresses.length ? '出演' : work.fanCast.length ? '出演（特定済）' : '出演';
 const samples = (work.samples ?? []).slice(0, 12);
 ---
-<Base {title} {description} image={largeImage(work)} crumbs={[{ name: `${DEPT_NAME[head.dept]} 番付`, path: `/banzuke/${head.dept}` }, { name: work.code }]} pageType="作品">
+<Base {title} {description} image={largeImage(work)} crumbs={[{ name: `${DEPT_NAME[head.dept]} 番付`, path: `/banzuke/${head.dept}` }, { name: work.code }]} pageType="作品" abSample={abSample}>
   <div class="work-head">
     <div>
-      {work.movieSrc ? (
+      {work.movieSrc && abSample === 'play' ? (
         <div class="work-media sample-video" data-src={work.movieSrc} data-title={work.code}>
           <button type="button" class="sample-video__poster" data-sample-play aria-label={`${work.code} のサンプル動画を再生`}>
             <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
@@ -46,7 +58,10 @@ const samples = (work.samples ?? []).slice(0, 12);
           </button>
         </div>
       ) : (
-        <div class="work-media"><img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" /></div>
+        <a class="work-media sample-video__poster" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の画像" data-cid={work.slug}>
+          <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
+          <span>▶ FANZAでサンプルを見る</span>
+        </a>
       )}
     </div>
     <div>
@@ -82,14 +97,22 @@ const samples = (work.samples ?? []).slice(0, 12);
         <div class="score__value">{head.stat.best!.rank}<small>位</small></div>
         <div class="score__sub">{jpDate(head.stat.best!.day)}</div>
       </div>
+      {sameFirst ? (
+        <div class="score">
+          <div class="score__label">総合の最高順位</div>
+          <div class="score__value">{bestSogo ? <>{bestSogo.toLocaleString()}<small>位</small></> : <small>記録なし</small>}</div>
+          <div class="score__sub">全{totals[latestDay].toLocaleString()}作品の中（初登場＝最高位）</div>
+        </div>
+      ) : (
+        <div class="score">
+          <div class="score__label">初登場（{DEPT_NAME[head.dept]}）</div>
+          <div class="score__value">{head.stat.first!.rank}<small>位</small></div>
+          <div class="score__sub">{jpDate(head.stat.first!.day)}</div>
+        </div>
+      )}
       <div class="score">
-        <div class="score__label">初登場（{DEPT_NAME[head.dept]}）</div>
-        <div class="score__value">{head.stat.first!.rank}<small>位</small></div>
-        <div class="score__sub">{jpDate(head.stat.first!.day)}</div>
-      </div>
-      <div class="score">
-        <div class="score__label">最新の順位（{DEPT_NAME[head.dept]}）</div>
-        <div class="score__value">{head.stat.today ? <>{head.stat.today}<small>位</small></> : <small>番付外</small>}</div>
+        <div class="score__label">最新の順位（{DEPT_NAME[nowDept.dept]}）</div>
+        <div class="score__value">{nowDept.stat.today ? <>{nowDept.stat.today}<small>位</small></> : <small>番付外</small>}</div>
         <div class="score__sub">{mdJp(latestDay)}の記録</div>
       </div>
       <div class="score">
@@ -117,6 +140,31 @@ const samples = (work.samples ?? []).slice(0, 12);
         </tbody>
       </table>
     </div>
+
+    <h3>部門ごとの毎日の順位</h3>
+    <div class="table-scroll">
+      <table class="dept-table">
+        <thead><tr><th>部門</th>{rankDays.map((d) => <th>{md(d)}</th>)}</tr></thead>
+        <tbody>
+          {rows.map(({ dept, stat: s }) => (
+            <tr>
+              <td>{DEPT_NAME[dept]}</td>
+              {(s.daily ?? []).map((pos, i) => <td>{dept === 'yoyaku' && rankDays[i] >= work.date ? <span class="muted">発売後</span> : dept === 'shinsaku' && rankDays[i] < work.date ? <span class="muted">発売前</span> : pos === null ? <span class="muted">300位外</span> : pos <= DEPTH[dept] ? <b>{pos}位</b> : <span class="muted">{pos}位</span>}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="note">太字＝番付（{rows.map(({ dept }) => `${DEPT_NAME[dept]} ${DEPTH[dept]}位`).join('・')}まで）の中。記録した日だけ（同じ並びで数えなかった日は除く）。</p>
+
+    {cmpRows.length > 0 && (
+      <>
+        <h3>比べた記録<span class="muted" style="font-weight:400;font-size:13px">（{mdJp(latestDay)}の総合の並びで）</span></h3>
+        <table class="price-table">
+          <tbody>{cmpRows.map(([k, v]) => <tr><th style="width:auto">{k}</th><td><b>{v}</b></td></tr>)}</tbody>
+        </table>
+      </>
+    )}
 
     <h3>毎日の総合順位{upcoming && '（予約開始から今日まで）'}</h3>
     <RankChart series={series} />

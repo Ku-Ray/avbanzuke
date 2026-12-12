@@ -25,8 +25,10 @@ export interface RawWork {
 export interface DeptStat {
   first?: { day: string; rank: number }; best?: { day: string; rank: number }; days: number;
   today: number | null; yesterday: number | null; weeks: number; weekBest: number | null; weekly: { id: string; rank: number }[];
+  daily: (number | null)[]; // rankDays の日ごとの部門内の順位（300位まで）
 }
-export interface WorkStat { depts: Partial<Record<Dept, DeptStat>>; series: { day: string; pos: number | null; total: number }[] }
+export interface Compare { date?: { rank: number; n: number }; label?: { rank: number; n: number }; maker?: { rank: number; n: number }; preDays?: number; release?: { day: string; pos: number } }
+export interface WorkStat { depts: Partial<Record<Dept, DeptStat>>; series: { day: string; pos: number | null; total: number }[]; compare: Compare }
 export interface WeeklyRow { cid: string; rank: number; points: number; days: number; prev: number | null; weeks: number; best: number; isNew: boolean; reentry: boolean }
 export interface Weekly { id: string; monday: string; sunday: string; days: string[]; published: string; depts: Record<Dept, WeeklyRow[]> }
 

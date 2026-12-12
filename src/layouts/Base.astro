@@ -11,8 +11,9 @@ interface Props {
   image?: string;
   noindex?: boolean;
   pageType?: string; // GA4 の page_type
+  abSample?: string; // 作品ページの検証（play＝サンプル動画をページで／fanza＝画像から FANZA へ）
 }
-const { title, description, crumbs = [], image, noindex = false, pageType = 'その他' } = Astro.props as Props;
+const { title, description, crumbs = [], image, noindex = false, pageType = 'その他', abSample } = Astro.props as Props;
 const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '/') || '/';
 const canonical = new URL(path, SITE.url).href;
 const fullTitle = path === '/' ? `${SITE.fullName}｜FANZAの人気順を毎日記録するAVの番付` : `${title}｜${SITE.name}`;
@@ -43,6 +44,7 @@ const NAV = [
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
+    <script is:inline>if (/Windows/.test(navigator.userAgent)) document.documentElement.classList.add('win-yu');</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
@@ -66,7 +68,7 @@ const NAV = [
     </script>
     {breadcrumbLd && <script type="application/ld+json" set:html={breadcrumbLd} />}
   </head>
-  <body data-page-type={pageType}>
+  <body data-page-type={pageType} data-ab-sample={abSample}>
     <header class="site-header">
       <div class="wrap site-header__in">
         <a class="logo" href="/" aria-label={SITE.fullName}>
@@ -127,11 +129,11 @@ const NAV = [
             video.setAttribute('allowfullscreen', '');
             box.replaceChildren(video);
             box.classList.add('is-playing');
-            if (typeof gtag === 'function') gtag('event', 'sample_play', { page_type: document.body.dataset.pageType, work_cid: location.pathname.split('/')[2] || '' });
+            if (typeof gtag === 'function') gtag('event', 'sample_play', { page_type: document.body.dataset.pageType, ab_sample: document.body.dataset.abSample || '', work_cid: location.pathname.split('/')[2] || '' });
           }
           var a = event.target.closest && event.target.closest('a[rel~="sponsored"]');
           if (a && typeof gtag === 'function') {
-            gtag('event', 'fanza_click', { page_type: document.body.dataset.pageType, placement: a.dataset.place || 'その他', work_cid: a.dataset.cid || '', transport_type: 'beacon' });
+            gtag('event', 'fanza_click', { page_type: document.body.dataset.pageType, ab_sample: document.body.dataset.abSample || '', placement: a.dataset.place || 'その他', work_cid: a.dataset.cid || '', transport_type: 'beacon' });
           }
         }, true);
       })();

@@ -26,7 +26,7 @@ const moveText = (move?: Move) => {
       <tr>
         <th>{rankLabel}</th>
         {moveLabel && <th class="rt-move">{moveLabel}</th>}
-        <th class="rt-img hide-sp"></th>
+        <th class="rt-img"></th>
         <th>作品</th>
         {!compact && statLabels.map((label, i) => <th class={`rt-stat${i > 0 ? ' hide-sp' : ''}`}>{label}</th>)}
       </tr>
@@ -41,7 +41,7 @@ const moveText = (move?: Move) => {
             {row.move && ['up', 'down', 'same'].includes(row.move.kind) && <span class={`mv-${row.move.kind}`}>{moveText(row.move)}</span>}
             {row.prev && <span class={row.prev === 'NEW' ? 'badge badge--new' : row.prev === '再' ? 'badge badge--re' : 'muted'}>{row.prev}</span>}
           </td>}
-          <td class="rt-img hide-sp"><a href={workPath(row.work)} tabindex="-1" aria-hidden="true"><img src={thumbOf(row.work)} alt="" width="56" height="76" loading="lazy" decoding="async" /></a></td>
+          <td class="rt-img"><a href={workPath(row.work)} tabindex="-1" aria-hidden="true"><img src={thumbOf(row.work)} alt="" width="56" height="76" loading="lazy" decoding="async" /></a></td>
           <td class="rt-work">
             <a class="rt-title" href={workPath(row.work)}>{row.work.title}</a>
             <div class="rt-meta"><span class="code">{row.work.code}</span>{castText(row.work)}{row.work.date > new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) && <> <span class="badge badge--pre">{Number(row.work.date.slice(5, 7))}/{Number(row.work.date.slice(8, 10))} 発売</span></>}</div>
