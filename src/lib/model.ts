@@ -120,7 +120,11 @@ export const actresses = [...actressMap.values()].filter((actress) => actress.wo
 // どこかの部門で番付入り INDEX_DAYS 日以上、または最高 INDEX_BEST 位以内。残りはページは置くが noindex（サイトマップにも出さない）
 export const INDEX_DAYS = 5;
 export const INDEX_BEST = 30;
-export const isIndexable = (cid: string) => Object.values(stats[cid]?.depts ?? {}).some((d) => d?.best && (d.days >= INDEX_DAYS || d.best.rank <= INDEX_BEST));
+// 例外（12-13）：企画・素人の番付入り作品のうち、以前に検索からの流入の実績があった作品（src/index_extra.json・品番の slug）も index
+import indexExtra from '../index_extra.json';
+const INDEX_EXTRA = new Set<string>(indexExtra as string[]);
+export const isIndexable = (cid: string) => Object.values(stats[cid]?.depts ?? {}).some((d) => d?.best && (d.days >= INDEX_DAYS || d.best.rank <= INDEX_BEST))
+  || (!!stats[cid]?.depts?.kikaku?.best && INDEX_EXTRA.has(slugOf(cid)));
 // 女優ページは index にする作品が INDEX_JOYU 本以上のときだけ index
 export const INDEX_JOYU = 2;
 export const isActressIndexable = (actress: Actress) => actress.works.filter((w) => isIndexable(w.cid)).length >= INDEX_JOYU;
