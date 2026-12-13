@@ -2,7 +2,8 @@
 // トップ＝今日の番付：5部門の上位10・前日比・NEW。週間番付の発表（または最初の発表の案内）・今週発売の作品の順位
 import Base from '../layouts/Base.astro';
 import RankTable, { type Row } from '../components/RankTable.astro';
-import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, thumbOf, actressBanzuke, actressMove, actressProfiles, hasActressPage, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
+import TopCards from '../components/TopCards.astro';
+import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, thumbOf, largeImage, castText, actressBanzuke, actressMove, actressProfiles, hasActressPage, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
 
 const rowsOf = (dept: Dept, n: number): Row[] =>
   daily[latestDay][dept].slice(0, n).map((cid, i) => ({
@@ -24,8 +25,23 @@ const moves = DEPTS.map((dept) => {
 const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay].sogo.indexOf(cid) + 1, work: workOf(cid)!, stats: [{ label: '発売日', value: `${mdJp(workOf(cid)!.date)}（${weekday(workOf(cid)!.date)}）` }] })).filter((row) => row.rank > 0 && row.work?.hasPage).slice(0, 10);
 ---
 <Base title={`今日のAV人気ランキング（FANZA）｜${mdJp(latestDay)}の番付`} description={`${jpDate(latestDay)}のFANZA人気順から作った、総合・予約・新作・企画・素人・VRの5部門の番付。前日からの上がり下がり、初登場、作品ごとの最高位と順位の推移を毎日記録しています。`} pageType="トップ">
-  <section class="hero">
-    <h1>今日のAV人気ランキング｜{jpDate(latestDay)}（{weekday(latestDay)}）のAV番付</h1>
+  <h1 class="top-h1">今日のAV人気ランキング｜{jpDate(latestDay)}（{weekday(latestDay)}）のAV番付</h1>
+  <p class="top1-head">今日の1位<small>5部門・横にめくる →</small></p>
+  <div class="top1">
+    {DEPTS.map((dept) => {
+      const cid = daily[latestDay][dept][0];
+      const w = workOf(cid)!;
+      const m = moveOf(cid, dept, 1);
+      return (
+        <a href={`/v/${w.slug}`}>
+          <img src={largeImage(w) || thumbOf(w)} alt={`${w.code} ${w.title}`} width="400" height="538" loading={dept === 'sogo' ? 'eager' : 'lazy'} fetchpriority={dept === 'sogo' ? 'high' : undefined} decoding="async" />
+          <span class="top1__dept">{DEPT_NAME[dept]} 1位{m.kind === 'same' ? '・連続' : m.kind === 'new' ? '・初登場' : m.kind === 'up' ? `・↑${m.n}` : ''}</span>
+          <span class="top1__body"><b>{w.code}</b>{castText(w) && <>{castText(w)}<br /></>}<span class="clamp2">{w.title}</span></span>
+        </a>
+      );
+    })}
+  </div>
+  <section class="hero hero--slim">
     <p>FANZAの人気順を毎日記録して、5つの部門の番付にしています。作品ごとの初登場・最高位・順位の推移は、作品名から見られます。</p>
     <div class="hero__stats">
       <span><b>{rankDays.length}</b>日分の記録（{mdJp(rankDays[0])}から）</span>
@@ -96,7 +112,8 @@ const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay
     {DEPTS.map((dept) => (
       <section class="section">
         <h2>{DEPT_NAME[dept]} 番付<small>{DEPT_NOTE[dept]}・上位10</small></h2>
-        <RankTable rows={rowsOf(dept, 10)} />
+        <TopCards rows={rowsOf(dept, 5)} />
+        <RankTable rows={rowsOf(dept, 10).slice(5)} />
         <p class="more"><a href={`/banzuke/${dept}`}>{DEPT_NAME[dept]}の{DEPTH[dept]}位まで見る →</a></p>
       </section>
     ))}

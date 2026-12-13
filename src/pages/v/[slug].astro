@@ -58,14 +58,14 @@ const samples = (work.samples ?? []).slice(0, 12);
   <div class="work-head">
     <div>
       {work.movieSrc && abSample === 'play' ? (
-        <div class="work-media sample-video" data-src={work.movieSrc} data-title={work.code}>
+        <div class="work-media work-media--cover sample-video" data-src={work.movieSrc} data-title={work.code}>
           <button type="button" class="sample-video__poster" data-sample-play aria-label={`${work.code} のサンプル動画を再生`}>
             <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
             <span>▶ サンプル動画</span>
           </button>
         </div>
       ) : (
-        <a class="work-media work-media--out" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の画像" data-cid={work.slug}>
+        <a class="work-media work-media--out work-media--cover" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の画像" data-cid={work.slug}>
           <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
           <span class="work-media__cap">FANZA（外部サイト）の作品ページでサンプル動画を見る ↗</span>
         </a>

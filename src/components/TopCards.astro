@@ -1,0 +1,46 @@
+---
+// 番付の上位を表紙で見せる（12-13 Ray「スマホで画像が小さくて本能を刺激しない」）
+// 1件目は画面幅いっぱい・残りは2列（広い画面は3〜5列）。表紙はパッケージ画像（pl）の右半分。押すと作品の成績表へ
+import { castText, workPath, largeImage, thumbOf, type Work, type Move } from '../lib/model';
+import type { Row } from './RankTable.astro';
+
+interface Props { rows: Row[]; hero?: boolean; label?: (row: Row) => string }
+const { rows, hero = true } = Astro.props as Props;
+const moveText = (move?: Move) => {
+  if (!move) return '';
+  if (move.kind === 'new') return 'NEW';
+  if (move.kind === 're') return '再';
+  if (move.kind === 'up') return `↑${move.n}`;
+  if (move.kind === 'down') return `↓${move.n}`;
+  return '→';
+};
+const cover = (work: Work) => largeImage(work) || thumbOf(work);
+const first = hero ? rows[0] : undefined;
+const rest = hero ? rows.slice(1) : rows;
+---
+{first && (
+  <a class="tc-hero" href={workPath(first.work)}>
+    <span class="tc-hero__img"><img src={cover(first.work)} alt={`${first.work.code} ${first.work.title}`} width="400" height="538" loading="lazy" decoding="async" /></span>
+    <span class="tc-rank tc-rank--hero">{first.rank}<small>位</small></span>
+    {first.move && <span class={`tc-move tc-move--${first.move.kind}`}>{moveText(first.move)}</span>}
+    <span class="tc-hero__body">
+      <b>{first.work.code}</b>{castText(first.work) && <span class="tc-cast">{castText(first.work)}</span>}
+      <span class="tc-title">{first.work.title}</span>
+      {first.stats[0] && <span class="tc-stat">{first.stats[0].label} <span set:html={first.stats[0].value} /></span>}
+    </span>
+  </a>
+)}
+{rest.length > 0 && (
+  <ol class="tc-grid">
+    {rest.map((row) => (
+      <li>
+        <a class="tc" href={workPath(row.work)}>
+          <span class="tc__img"><img src={cover(row.work)} alt={`${row.work.code} ${row.work.title}`} width="400" height="538" loading="lazy" decoding="async" /></span>
+          <span class={`tc-rank${row.rank <= 3 ? ' is-top' : ''}`}>{row.rank}</span>
+          {row.move && <span class={`tc-move tc-move--${row.move.kind}`}>{moveText(row.move)}</span>}
+          <span class="tc__body"><b>{row.work.code}</b><span class="tc-title">{row.work.title}</span></span>
+        </a>
+      </li>
+    ))}
+  </ol>
+)}

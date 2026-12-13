@@ -2,6 +2,7 @@
 // 部門別の今日の番付（100位まで・企画・素人は200位まで）
 import Base from '../../layouts/Base.astro';
 import RankTable, { type Row } from '../../components/RankTable.astro';
+import TopCards from '../../components/TopCards.astro';
 import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, workOf, moveOf, stats, jpDate, mdJp, weekday, type Dept } from '../../lib/model';
 
 export function getStaticPaths() {
@@ -33,7 +34,8 @@ const top = workOf(list[0]);
   </nav>
   <section class="section">
     <h2>{DEPT_NAME[dept]} 番付<small>{list.length}位まで</small></h2>
-    <RankTable rows={rows} />
+    <TopCards rows={rows.slice(0, 11)} />
+    {rows.length > 11 && <RankTable rows={rows.slice(11)} />}
   </section>
   <p class="note">ほかの部門：{others.map((d, i) => <>{i > 0 && '・'}<a href={`/banzuke/${d}`}>{DEPT_NAME[d]}</a></>)}。集計の方法は<a href="/method">番付の決め方</a>。</p>
 </Base>
