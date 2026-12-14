@@ -1,0 +1,29 @@
+---
+// 作品ページ：セールと順位（セール前 → セール中の最高 → セール後）。12-14 自前の価格と順位の記録を重ねたもの
+import { mdJp } from '../lib/model';
+import type { SaleEffect } from '../lib/saleRank';
+
+interface Props { effects: SaleEffect[] }
+const { effects } = Astro.props as Props;
+const shown = effects.filter((e) => e.best);
+---
+{shown.length > 0 && (
+  <>
+    <h3>セールと順位<span class="muted" style="font-weight:400;font-size:13px">（総合・全作品の中）</span></h3>
+    <div class="se-list">
+      {shown.map((e) => (
+        <div class="se">
+          <div class="se__head"><span class="cta-off">{e.off}%OFF</span><b>{e.name}</b><span class="muted">{mdJp(e.start)}〜{e.ongoing ? '（記録の最新日も割引中）' : mdJp(e.end)}</span></div>
+          <div class="se__flow">
+            <div class="se__step"><small>セール前</small>{e.before ? <><b>{e.before.pos.toLocaleString()}<i>位</i></b><small>{mdJp(e.before.day)}</small></> : <span class="muted">記録の前から割引中</span>}</div>
+            <div class="se__arrow" aria-hidden="true">→</div>
+            <div class="se__step se__step--best"><small>セール中の最高</small><b>{e.best!.pos.toLocaleString()}<i>位</i></b><small>{mdJp(e.best!.day)}</small></div>
+            {!e.ongoing && <><div class="se__arrow" aria-hidden="true">→</div><div class="se__step"><small>セール後</small>{e.after ? <><b>{e.after.pos.toLocaleString()}<i>位</i></b><small>{mdJp(e.after.day)}</small></> : <span class="muted">記録待ち</span>}</div></>}
+          </div>
+          {e.before && e.best!.pos < e.before.pos && <p class="se__note">セールの間に <b>{e.before.pos.toLocaleString()}位 → {e.best!.pos.toLocaleString()}位</b>（{(e.before.pos - e.best!.pos).toLocaleString()}位上がった）</p>}
+        </div>
+      ))}
+    </div>
+    <p class="note">割引の期間は毎日の価格の記録で割引が見えた日から。セール前＝割引が始まる前のいちばん近い記録日、セール後＝割引が終わった次の記録日。<a href="/sale">セールと順位の一覧 →</a></p>
+  </>
+)}

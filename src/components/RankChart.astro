@@ -3,8 +3,8 @@
 // 12-14 Ray「記録・順位をもっと見やすく」：文字を大きく・点ごとに順位・総合番付（100位まで）の帯
 import { md, type WorkStat } from '../lib/model';
 
-interface Props { series: WorkStat['series']; band?: number }
-const { series, band = 100 } = Astro.props as Props;
+interface Props { series: WorkStat['series']; band?: number; sales?: { start: string; end: string; label: string }[] }
+const { series, band = 100, sales = [] } = Astro.props as Props;
 const W = 400, H = 250, L = 58, R = 18, T = 26, B = 30;
 const maxTotal = Math.max(...series.map((p) => p.total), 10);
 const yOf = (pos: number) => T + (Math.log10(pos) / Math.log10(maxTotal)) * (H - T - B);
@@ -21,6 +21,14 @@ const labelEvery = Math.max(1, Math.ceil(series.length / 7));
 const ranked = series.map((p, i) => ({ ...p, i })).filter((p) => p.pos);
 const best = ranked.length ? ranked.reduce((a, b) => (b.pos! < a.pos! ? b : a)) : undefined;
 const last = ranked.at(-1);
+// セールの期間（価格の記録で割引の日）を薄い黄色の帯に
+const step = series.length > 1 ? (W - L - R) / (series.length - 1) : W - L - R;
+const saleBands = sales.map((s) => {
+  const idx = series.map((p, i) => (p.day >= s.start && p.day <= s.end ? i : -1)).filter((i) => i >= 0);
+  if (!idx.length) return undefined;
+  const x1 = Math.max(L, xOf(idx[0]) - step / 2), x2 = Math.min(W - R, xOf(idx.at(-1)!) + step / 2);
+  return { x1, x2, label: s.label };
+}).filter((b): b is { x1: number; x2: number; label: string } => Boolean(b));
 // 点の数字：少なければ全部、多ければ最高・最新と間引き
 const every = ranked.length <= 8 ? 1 : Math.ceil(ranked.length / 6);
 const labeled = ranked.filter((p, k) => p === best || p === last || k % every === 0);
@@ -30,7 +38,8 @@ const dxOf = (i: number) => (anchorOf(i) === "start" ? -4 : anchorOf(i) === 'end
 const short = (n: number) => (n >= 10000 && n % 10000 === 0 ? `${n / 10000}万` : n.toLocaleString());
 ---
 <svg class="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`毎日の総合順位の推移（${series[0]?.day}〜${series.at(-1)?.day}）`}>
-  {band <= maxTotal && <rect x={L} y={T} width={W - L - R} height={yOf(band) - T} fill="#fff0f3" />}
+  {saleBands.map((b) => <><rect x={b.x1} y={T} width={b.x2 - b.x1} height={H - T - B} fill="#fff4d6" /><text class="sale-label" x={(b.x1 + b.x2) / 2} y={H - B - 6} text-anchor="middle">{b.label}</text></>)}
+  {band <= maxTotal && <rect x={L} y={T} width={W - L - R} height={yOf(band) - T} fill="#ffe3ea" fill-opacity="0.55" />}
   {band <= maxTotal && <text class="band-label" x={W - R - 4} y={T + 13} text-anchor="end">総合番付（{band}位まで）</text>}
   {ticks.map((t) => (
     <>

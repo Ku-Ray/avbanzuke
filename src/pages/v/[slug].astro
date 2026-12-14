@@ -5,6 +5,8 @@ import RankChart from '../../components/RankChart.astro';
 import MiniWork from '../../components/MiniWork.astro';
 import { priceStats } from '../../lib/prices';
 import { badgesOf } from '../../lib/badges';
+import { saleEffectsOf } from '../../lib/saleRank';
+import SaleEffect from '../../components/SaleEffect.astro';
 import { isIndexable, works, stats, deptStats, headline, hasActressPage, DEPT_NAME, DEPTH, latestDay, rankDays, totals, weekly, jpDate, mdJp, md, yen, isUpcoming, today, largeImage, coverImg, posterImg, sampleImg, weekPath, weekLabel, q, type Work } from '../../lib/model';
 
 export function getStaticPaths() {
@@ -57,6 +59,7 @@ const moveMark = (n?: number) => (n === undefined ? '' : n > 0 ? `↑${n.toLocal
 const moveCls = (n?: number) => (n === undefined ? '' : n > 0 ? 'mv-up' : n < 0 ? 'mv-down' : 'mv-same');
 const weekdayJp = (d: string) => '日月火水木金土'[new Date(`${d}T00:00:00Z`).getUTCDay()];
 const cover = coverImg(work);
+const saleEffects = saleEffectsOf(work.cid);
 const rankBadges = badgesOf(work.cid, nowDept.dept).filter((b) => b.kind !== 'min' && b.kind !== 'sale');
 // 12-14 行動経済学（事実だけ）：ゼロ価格（FANZA のサンプルは無料）・アンカー（定価→今の価格）・期限は FANZA のセールの終わりの日だけ・社会的証明は上位◯%
 const ctaText = upcoming ? 'FANZAで予約・詳細を見る' : work.movieSrc ? '▶ 無料のサンプル動画を見る' : 'FANZAで見る';
@@ -178,11 +181,13 @@ const samples = (work.samples ?? []).slice(0, 12);
     </div>
 
     <h3>毎日の総合順位{upcoming && '（予約開始から今日まで）'}</h3>
-    <RankChart series={series} />
+    <RankChart series={series} sales={saleEffects.map((e) => ({ start: e.start, end: e.end, label: `${e.off}%OFF` }))} />
     <p class="note">
       FANZAの動画の全作品（{totals[latestDay].toLocaleString()}作品）の中の人気順。{firstSeen && `記録の最初は${mdJp(firstSeen)}の${series.find((p) => p.pos)!.pos!.toLocaleString()}位`}{bestSogo && `、最高${bestSogo.toLocaleString()}位`}{todaySogo && `、最新${todaySogo.toLocaleString()}位`}。縦の目盛りは上ほど上位（対数）。
     </p>
 
+
+    <SaleEffect effects={saleEffects} />
 
     <h3>毎日の順位<span class="muted" style="font-weight:400;font-size:13px">（新しい日が上）</span></h3>
     <div class="table-scroll">

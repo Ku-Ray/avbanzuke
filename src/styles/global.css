@@ -439,3 +439,29 @@ picture { display: contents; }
 .sale-note__tag { flex: none; background: var(--red); color: #fff; font-weight: 800; font-size: 13px; padding: 2px 8px; border-radius: 3px; }
 .sale-note .is-today { color: var(--red); }
 .bdg-row--head { margin: -6px 0 8px; } .bdg-row--head .bdg { font-size: 12.5px; padding: 1px 8px; }
+/* セールと順位（12-14） */
+.chart .sale-label { fill: #7a5600; font-size: 10.5px; font-weight: 700; }
+.se-list, .ss-grid { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .ss-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.se, .ss { border: 1px solid #f0d58a; background: #fffcf2; border-radius: 8px; padding: 10px 12px; }
+.se__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; }
+.se__flow { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.se__step { flex: 1; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px 4px; text-align: center; display: flex; flex-direction: column; line-height: 1.25; }
+.se__step small { font-size: 11px; color: var(--sub); }
+.se__step b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.se__step b i { font-style: normal; font-size: .55em; margin-left: 1px; }
+.se__step--best { border-color: var(--red); background: #fff3f6; }
+.se__step--best b { color: var(--red); }
+.se__arrow { color: var(--sub); font-weight: 800; flex: none; }
+.se__note { margin: 6px 0 0; font-size: 13px; }
+.sr-list { list-style: none; margin: 0; padding: 0; }
+.sr { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sr__rank { flex: none; width: 1.8em; text-align: center; font-weight: 800; font-size: 17px; padding-top: 4px; }
+.sr__img { flex: none; }
+.sr__img img { width: 112px; aspect-ratio: 1541 / 2184; object-fit: cover; border-radius: 4px; }
+.sr__body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.sr__body .rt-title { color: var(--ink); font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5; font-size: 14.5px; }
+.sr__flow { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-variant-numeric: tabular-nums; font-size: 14px; }
+.sr__flow b { color: var(--red); font-size: 18px; }
+.sr__flow small { font-size: 11px; color: var(--sub); font-weight: 500; margin-left: 3px; }
+@media (max-width: 600px) { .sr__img img { width: 98px; } }

@@ -9,5 +9,5 @@ const endsToday = sale.end === today;
 ---
 <p class="sale-note">
   <span class="sale-note__tag">{sale.off}%OFF</span>
-  <span>この番付の<b>{sale.total}作品中{sale.count}作品</b>が FANZA の「{sale.name}」の対象{sale.end && sale.end >= today && <>（<b class={endsToday ? 'is-today' : ''}>{endsToday ? '今日まで' : `${mdJp(sale.end)}まで`}</b>）</>}。</span>
+  <span>この番付の<b>{sale.total}作品中{sale.count}作品</b>が FANZA の「{sale.name}」の対象{sale.end && sale.end >= today && <>（<b class={endsToday ? 'is-today' : ''}>{endsToday ? '今日まで' : `${mdJp(sale.end)}まで`}</b>）</>}。<a href="/sale">セールで順位はどう動いた？ →</a></span>
 </p>

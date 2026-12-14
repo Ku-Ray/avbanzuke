@@ -1,0 +1,59 @@
+---
+// セールと順位（12-14）：FANZA のセールの間に、作品の総合順位がどう動いたか。毎日の価格の記録と毎日の人気順の記録を重ねた一覧
+import Base from '../layouts/Base.astro';
+import { saleRisers, saleSummaries } from '../lib/saleRank';
+import { workPath, posterImg, castText, jpDate, mdJp, rankDays, latestDay, totals } from '../lib/model';
+
+const sums = saleSummaries();
+const risers = saleRisers().slice(0, 60);
+const top = risers[0];
+const fmt = (n: number) => n.toLocaleString();
+---
+<Base title={`FANZAのセールで順位はどれだけ上がる？｜セールと人気順の記録（${mdJp(latestDay)}）`} description={`FANZAのセールの間に、作品の総合人気順がどう動いたかを毎日の記録から。${top ? `いちばん上がったのは${top.work.code}（${top.e.name}）の${fmt(top.e.before!.pos)}位→${fmt(top.e.best!.pos)}位。` : ''}セールごとの前・中・後の順位の中央値と、セールで上がった作品の一覧。`} crumbs={[{ name: 'セールと順位' }]} pageType="セール">
+  <h1>FANZAのセールで、順位はどれだけ上がる？</h1>
+  <p class="lead">毎日記録している FANZA の価格と、全作品（{fmt(totals[latestDay])}作品）の人気順を重ねました。{jpDate(rankDays[0])}〜{jpDate(latestDay)}の記録です。</p>
+
+  {sums.length > 0 && (
+    <section class="section">
+      <h2>セールごとの順位の動き<small>中央値・総合・全作品の中</small></h2>
+      <div class="ss-grid">
+        {sums.map((s) => (
+          <div class="ss">
+            <div class="se__head"><span class="cta-off">{s.off}%OFF</span><b>{s.name}</b></div>
+            <div class="muted">{mdJp(s.start)}〜{s.ongoing ? '（割引中）' : mdJp(s.end)}・前の順位が分かる{s.n}作品</div>
+            <div class="se__flow">
+              <div class="se__step"><small>セール前</small><b>{fmt(s.beforeMed)}<i>位</i></b></div>
+              <div class="se__arrow" aria-hidden="true">→</div>
+              <div class="se__step se__step--best"><small>セール中の最高</small><b>{fmt(s.bestMed)}<i>位</i></b></div>
+              {s.afterMed !== undefined && <><div class="se__arrow" aria-hidden="true">→</div><div class="se__step"><small>セール後</small><b>{fmt(s.afterMed)}<i>位</i></b></div></>}
+            </div>
+            <p class="se__note"><b>{s.n}作品中{s.up}作品</b>がセールの間に順位を上げた{s.afterMed !== undefined && `（終わった後の順位が分かる${s.afterN}作品）`}</p>
+          </div>
+        ))}
+      </div>
+      <p class="note">中央値＝真ん中の作品の順位。セール前＝割引が始まる前のいちばん近い記録日、セール中の最高＝割引の間でいちばん上の順位、セール後＝割引が終わった次の記録日。割引の日は毎日の価格の記録から（FANZA の告知の日時とは少しずれることがあります）。記録の最初の日から割引中の作品は「前」が無いので数えていません。</p>
+    </section>
+  )}
+
+  <section class="section">
+    <h2>セールでいちばん上がった作品<small>セール前の順位 ÷ セール中の最高の順位の大きい順</small></h2>
+    <ol class="sr-list">
+      {risers.map((r, i) => {
+        const im = posterImg(r.work);
+        return (
+          <li class="sr">
+            <span class="sr__rank">{i + 1}</span>
+            <a href={workPath(r.work)} class="sr__img"><img src={im.src} srcset={im.srcset} sizes="(max-width: 600px) 98px, 112px" alt="" width="112" height="159" loading="lazy" decoding="async" /></a>
+            <div class="sr__body">
+              <div class="se__head"><span class="cta-off">{r.e.off}%OFF</span><span class="muted">{r.e.name}</span></div>
+              <a class="rt-title" href={workPath(r.work)}>{r.work.title}</a>
+              <div class="rt-meta"><span class="code">{r.work.code}</span>{castText(r.work)}</div>
+              <div class="sr__flow"><span>{fmt(r.e.before!.pos)}位<small>{mdJp(r.e.before!.day)}</small></span><b>→ {fmt(r.e.best!.pos)}位<small>{mdJp(r.e.best!.day)}</small></b>{r.e.after && <span>→ {fmt(r.e.after.pos)}位<small>{mdJp(r.e.after.day)}・後</small></span>}</div>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+    <p class="note">作品名・品番は FANZA の表記のまま。順位は FANZA の人気順（総合・全作品の中）を毎日記録したもの。非公式の集計です。</p>
+  </section>
+</Base>

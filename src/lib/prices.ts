@@ -106,3 +106,7 @@ export const atRecordMin = (cid: string) => {
 };
 
 export const mdLabel = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
+// 価格の記録の区切り（セールと順位を重ねるため・saleRank.ts）
+export const runsOf = (cid: string) => runs.get(cid) ?? [];
+export const firstPriceDate = [...runs.values()].reduce((min, list) => (!min || list[0].start < min ? list[0].start : min), '');
