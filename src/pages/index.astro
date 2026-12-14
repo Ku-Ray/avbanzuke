@@ -1,6 +1,7 @@
 ---
 // トップ＝今日の番付：5部門の上位10・前日比・NEW。週間番付の発表（または最初の発表の案内）・今週発売の作品の順位
 import Base from '../layouts/Base.astro';
+import { commonSaleOf } from '../lib/badges';
 import RankTable, { type Row } from '../components/RankTable.astro';
 import TopCards from '../components/TopCards.astro';
 import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, posterImg, castText, actressBanzuke, actressMove, actressProfiles, hasActressPage, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
@@ -112,8 +113,8 @@ const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay
     {DEPTS.map((dept) => (
       <section class="section">
         <h2>{DEPT_NAME[dept]} 番付<small>{DEPT_NOTE[dept]}・上位10</small></h2>
-        <TopCards rows={rowsOf(dept, 5)} />
-        <RankTable rows={rowsOf(dept, 10).slice(5)} />
+        <TopCards rows={rowsOf(dept, 5)} dept={dept} common={commonSaleOf(daily[latestDay][dept].slice(0, DEPTH[dept]))?.name} />
+        <RankTable rows={rowsOf(dept, 10).slice(5)} dept={dept} common={commonSaleOf(daily[latestDay][dept].slice(0, DEPTH[dept]))?.name} />
         <p class="more"><a href={`/banzuke/${dept}`}>{DEPT_NAME[dept]}の{DEPTH[dept]}位まで見る →</a></p>
       </section>
     ))}

@@ -4,6 +4,7 @@ import Base from '../../layouts/Base.astro';
 import RankChart from '../../components/RankChart.astro';
 import MiniWork from '../../components/MiniWork.astro';
 import { priceStats } from '../../lib/prices';
+import { badgesOf } from '../../lib/badges';
 import { isIndexable, works, stats, deptStats, headline, hasActressPage, DEPT_NAME, DEPTH, latestDay, rankDays, totals, weekly, jpDate, mdJp, md, yen, isUpcoming, today, largeImage, coverImg, posterImg, sampleImg, weekPath, weekLabel, q, type Work } from '../../lib/model';
 
 export function getStaticPaths() {
@@ -56,6 +57,7 @@ const moveMark = (n?: number) => (n === undefined ? '' : n > 0 ? `↑${n.toLocal
 const moveCls = (n?: number) => (n === undefined ? '' : n > 0 ? 'mv-up' : n < 0 ? 'mv-down' : 'mv-same');
 const weekdayJp = (d: string) => '日月火水木金土'[new Date(`${d}T00:00:00Z`).getUTCDay()];
 const cover = coverImg(work);
+const rankBadges = badgesOf(work.cid, nowDept.dept).filter((b) => b.kind !== 'min' && b.kind !== 'sale');
 // 12-14 行動経済学（事実だけ）：ゼロ価格（FANZA のサンプルは無料）・アンカー（定価→今の価格）・期限は FANZA のセールの終わりの日だけ・社会的証明は上位◯%
 const ctaText = upcoming ? 'FANZAで予約・詳細を見る' : work.movieSrc ? '▶ 無料のサンプル動画を見る' : 'FANZAで見る';
 const pct = todaySogo ? Math.max(0.1, Math.round((todaySogo / totals[latestDay]) * 1000) / 10) : null;
@@ -105,6 +107,7 @@ const samples = (work.samples ?? []).slice(0, 12);
       <span class="work-code">{work.code}</span>
       {upcoming && <> <span class="badge badge--pre">{mdJp(work.date)} 発売予定</span></>}
       <h1 class="work-title">{work.title}</h1>
+      {rankBadges.length > 0 && <div class="bdg-row bdg-row--head">{rankBadges.map((b) => <span class={`bdg bdg--${b.kind}`}>{DEPT_NAME[nowDept.dept]} {b.text}</span>)}</div>}
       <a class="work-score" href="#score">
         <span class="ws ws--best"><small>{DEPT_NAME[head.dept]} 最高位</small><b>{head.stat.best!.rank}<i>位</i></b><small>{mdJp(head.stat.best!.day)}</small></span>
         <span class="ws"><small>最新（{md(latestDay)}）</small>{nowDept.stat.today ? <b>{nowDept.stat.today}<i>位</i></b> : <b class="ws--out">番付外</b>}<small>{DEPT_NAME[nowDept.dept]}</small></span>
@@ -267,6 +270,19 @@ const samples = (work.samples ?? []).slice(0, 12);
       <span class="sticky-cta__btn">{upcoming ? '予約する' : work.movieSrc ? '▶ 無料サンプル' : 'FANZAで見る'}</span>
     </a>
   </div>
+  <script is:inline>
+    // 表紙の形が枠と大きく違う作品（素人の正方形の表紙など）は、枠を表紙の形に合わせて黒い帯を出さない
+    (function () {
+      var im = document.querySelector('.work-media--cover img');
+      if (!im) return;
+      function fit() {
+        if (!im.naturalWidth) return;
+        var r = im.naturalWidth / im.naturalHeight, b = im.getBoundingClientRect(), br = b.width / b.height;
+        if (Math.abs(r - br) / br > 0.15) { im.style.aspectRatio = im.naturalWidth + ' / ' + im.naturalHeight; im.classList.add('is-fit'); }
+      }
+      if (im.complete) fit(); else im.addEventListener('load', fit);
+    })();
+  </script>
   <script is:inline>
     (function () {
       var bar = document.querySelector('[data-sticky-cta]');

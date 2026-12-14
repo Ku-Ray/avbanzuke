@@ -1,0 +1,13 @@
+---
+// 番付の多くが同じ FANZA のセールの対象のとき、番付の上に1回だけ（12-14 自前の価格の記録から）
+import { mdJp, today } from '../lib/model';
+import type { CommonSale } from '../lib/badges';
+
+interface Props { sale: CommonSale }
+const { sale } = Astro.props as Props;
+const endsToday = sale.end === today;
+---
+<p class="sale-note">
+  <span class="sale-note__tag">{sale.off}%OFF</span>
+  <span>この番付の<b>{sale.total}作品中{sale.count}作品</b>が FANZA の「{sale.name}」の対象{sale.end && sale.end >= today && <>（<b class={endsToday ? 'is-today' : ''}>{endsToday ? '今日まで' : `${mdJp(sale.end)}まで`}</b>）</>}。</span>
+</p>

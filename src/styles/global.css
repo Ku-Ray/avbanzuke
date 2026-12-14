@@ -423,3 +423,19 @@ picture { display: contents; }
 @media (max-width: 400px) { .day-table thead th { white-space: normal; } }
 .rank-table.actress-table .rt-img { width: 56px !important; min-width: 56px; }
 .rank-table.actress-table .rt-img img { width: 44px !important; height: 44px !important; }
+/* 番付の札（12-14） */
+.bdg-row { display: flex; flex-wrap: wrap; gap: 3px; margin: 0 0 3px; }
+.bdg { display: inline-block; font-size: 11px; font-weight: 800; line-height: 1.6; padding: 0 6px; border-radius: 3px; white-space: nowrap; }
+.bdg--top { background: #b8860b; color: #fff; }
+.bdg--rise { background: var(--up); color: #fff; }
+.bdg--streak { background: #222; color: #fff; }
+.bdg--min { background: #fff4d6; color: #7a5600; border: 1px solid #f0d58a; }
+.bdg--sale { background: #fff; color: var(--red); border: 1px solid var(--red); }
+.tc-hero__body .bdg-row { margin-bottom: 4px; }
+.tc__body .bdg-row { margin: 1px 0 2px; }
+.tc__body .bdg { font-size: 10.5px; padding: 0 5px; }
+.work-media--cover img.is-fit { max-height: 640px; }
+.sale-note { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; padding: 9px 12px; background: #fff4d6; border: 1px solid #f0d58a; border-radius: 6px; font-size: 13.5px; line-height: 1.5; }
+.sale-note__tag { flex: none; background: var(--red); color: #fff; font-weight: 800; font-size: 13px; padding: 2px 8px; border-radius: 3px; }
+.sale-note .is-today { color: var(--red); }
+.bdg-row--head { margin: -6px 0 8px; } .bdg-row--head .bdg { font-size: 12.5px; padding: 1px 8px; }

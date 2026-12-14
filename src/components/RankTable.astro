@@ -1,7 +1,8 @@
 ---
 // 番付の表：順位・前日比（または先週）・作品・成績の数字。作品名は FANZA の表記のまま
 // 12-14 Ray「番付作品の画像が小さくて見にくい」：表紙を大きく（スマホ 112px・PC 128px）。スマホは前日比を順位の下へ寄せて表紙の幅を空ける
-import { castText, workPath, posterImg, type Work, type Move } from '../lib/model';
+import { castText, workPath, posterImg, type Work, type Move, type Dept } from '../lib/model';
+import { badgesOf } from '../lib/badges';
 
 export interface Row {
   rank: number;
@@ -10,8 +11,8 @@ export interface Row {
   prev?: string; // 週間：先週の順位など（文字）
   stats: { label: string; value: string }[]; // 右の数字（最高位・日数など）
 }
-interface Props { rows: Row[]; moveLabel?: string; rankLabel?: string; compact?: boolean }
-const { rows, moveLabel = '前日比', rankLabel = '順位', compact = false } = Astro.props as Props;
+interface Props { rows: Row[]; moveLabel?: string; rankLabel?: string; compact?: boolean; dept?: Dept; common?: string }
+const { rows, moveLabel = '前日比', rankLabel = '順位', compact = false, dept, common } = Astro.props as Props;
 const statLabels = rows[0]?.stats.map((s) => s.label) ?? [];
 const moveText = (move?: Move) => {
   if (!move) return '';
@@ -49,6 +50,7 @@ const moveText = (move?: Move) => {
           </></td>}
           <td class="rt-img"><a href={workPath(row.work)} tabindex="-1" aria-hidden="true"><img src={posterImg(row.work).src} srcset={posterImg(row.work).srcset} sizes="(max-width: 600px) 112px, 128px" alt="" width="128" height="181" loading="lazy" decoding="async" /></a></td>
           <td class="rt-work">
+            {badgesOf(row.work.cid, dept, common).length > 0 && <div class="bdg-row">{badgesOf(row.work.cid, dept, common).map((b) => <span class={`bdg bdg--${b.kind}`}>{b.text}</span>)}</div>}
             <a class="rt-title" href={workPath(row.work)}>{row.work.title}</a>
             <div class="rt-meta"><span class="code">{row.work.code}</span>{castText(row.work)}{row.work.date > new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) && <> <span class="badge badge--pre">{Number(row.work.date.slice(5, 7))}/{Number(row.work.date.slice(8, 10))} 発売</span></>}</div>
           </td>

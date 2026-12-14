@@ -1,4 +1,5 @@
 ---
+import { RISE_MIN, STREAK_MIN } from '../lib/badges';
 // 番付の決め方：集計の方法・元データ・非公式であること（scripts/prepare.mjs と同じ内容。式を変えたらここも変える）
 import Base from '../layouts/Base.astro';
 import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, POINT_DEPTH, rankDays, skippedDays, jpDate, mdJp, totals, latestDay } from '../lib/model';
@@ -41,6 +42,7 @@ import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, POINT_DEPTH, rankDays, skippedDays,
       <li><b>最高位</b>：記録の中でいちばん上だった順位と、その日（同じ順位が何日かあれば最初の日）。</li>
       <li><b>番付入りの日数</b>：その部門の番付に入っていた日の数。</li>
       <li><b>在位週数</b>：週間番付（100位まで）に入った週の数。</li>
+      <li><b>番付の札</b>（日の番付の表と表紙）：<b>連続1位</b>＝その部門で、記録した日に続けて1位（2日以上）。<b>急上昇</b>＝前の記録日から{RISE_MIN}位以上上がった。<b>連続在位</b>＝その部門の番付に、記録した日に続けて入っている日数（{STREAK_MIN}日以上）。<b>%OFF・記録上の最安</b>＝毎日記録している FANZA の価格で、今が割引中（今の価格が記録の中でいちばん安ければ「記録上の最安」）。札は順位の札1つと価格の札1つまで。</li>
       <li><b>毎日の総合順位のグラフ</b>：FANZA の動画の全作品の中の人気順。番付の外の順位も記録しているので、番付に入る前・落ちた後の動きも見られます。</li>
     </ul>
 
