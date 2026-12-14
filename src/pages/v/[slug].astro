@@ -92,6 +92,7 @@ const samples = (work.samples ?? []).slice(0, 12);
       ) : (
         <a class="work-media work-media--out work-media--cover" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の画像" data-cid={work.slug}>
           <picture><source media="(max-width: 600px)" srcset={poster.srcset} sizes="100vw" /><img src={cover.src} srcset={cover.srcset} sizes="(min-width: 860px) 520px, 100vw" alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" /></picture>
+          <span class="play-mark" aria-hidden="true">▶ サンプル動画</span>
           <span class="work-media__cap">FANZA（外部サイト）の作品ページでサンプル動画を見る ↗</span>
         </a>
       )}

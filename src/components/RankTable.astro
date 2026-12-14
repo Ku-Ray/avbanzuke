@@ -1,5 +1,6 @@
 ---
 // 番付の表：順位・前日比（または先週）・作品・成績の数字。作品名は FANZA の表記のまま
+// 12-14 Ray「番付作品の画像が小さくて見にくい」：表紙を大きく（スマホ 112px・PC 128px）。スマホは前日比を順位の下へ寄せて表紙の幅を空ける
 import { castText, workPath, posterImg, type Work, type Move } from '../lib/model';
 
 export interface Row {
@@ -34,14 +35,19 @@ const moveText = (move?: Move) => {
     <tbody>
       {rows.map((row) => (
         <tr>
-          <td class={`rt-rank${row.rank <= 3 ? ' is-top' : ''}`}>{row.rank}</td>
-          {moveLabel && <td class="rt-move">
+          <td class={`rt-rank${row.rank <= 3 ? ' is-top' : ''}`}>{row.rank}{moveLabel && <span class="rt-rank__mv"><>
             {row.move?.kind === 'new' && <span class="badge badge--new">NEW</span>}
             {row.move?.kind === 're' && <span class="badge badge--re">再</span>}
             {row.move && ['up', 'down', 'same'].includes(row.move.kind) && <span class={`mv-${row.move.kind}`}>{moveText(row.move)}</span>}
             {row.prev && <span class={row.prev === 'NEW' ? 'badge badge--new' : row.prev === '再' ? 'badge badge--re' : 'muted'}>{row.prev}</span>}
-          </td>}
-          <td class="rt-img"><a href={workPath(row.work)} tabindex="-1" aria-hidden="true"><img src={posterImg(row.work).src} srcset={posterImg(row.work).srcset} sizes="80px" alt="" width="56" height="76" loading="lazy" decoding="async" /></a></td>
+          </></span>}</td>
+          {moveLabel && <td class="rt-move"><>
+            {row.move?.kind === 'new' && <span class="badge badge--new">NEW</span>}
+            {row.move?.kind === 're' && <span class="badge badge--re">再</span>}
+            {row.move && ['up', 'down', 'same'].includes(row.move.kind) && <span class={`mv-${row.move.kind}`}>{moveText(row.move)}</span>}
+            {row.prev && <span class={row.prev === 'NEW' ? 'badge badge--new' : row.prev === '再' ? 'badge badge--re' : 'muted'}>{row.prev}</span>}
+          </></td>}
+          <td class="rt-img"><a href={workPath(row.work)} tabindex="-1" aria-hidden="true"><img src={posterImg(row.work).src} srcset={posterImg(row.work).srcset} sizes="(max-width: 600px) 112px, 128px" alt="" width="128" height="181" loading="lazy" decoding="async" /></a></td>
           <td class="rt-work">
             <a class="rt-title" href={workPath(row.work)}>{row.work.title}</a>
             <div class="rt-meta"><span class="code">{row.work.code}</span>{castText(row.work)}{row.work.date > new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) && <> <span class="badge badge--pre">{Number(row.work.date.slice(5, 7))}/{Number(row.work.date.slice(8, 10))} 発売</span></>}</div>

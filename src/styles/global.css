@@ -353,3 +353,23 @@ picture { display: contents; }
   .dr { min-width: 3.9em; padding: 2px 5px; }
   .dm { display: block; margin: 1px 0 0; min-width: 0; text-align: center; font-size: 11px; line-height: 1.3; }
 }
+
+/* 12-14 番付の表の表紙を大きく */
+.rank-table .rt-img { width: 140px !important; }
+.rank-table .rt-img img { width: 128px !important; aspect-ratio: 1541 / 2184; object-fit: cover; border-radius: 4px; }
+.rt-work a.rt-title { -webkit-line-clamp: 3; font-size: 15px; }
+.rt-rank__mv { display: none; }
+@media (max-width: 600px) {
+  .rank-table .rt-move { display: none; }
+  .rt-rank { vertical-align: top !important; padding-top: 14px !important; line-height: 1.2; }
+  .rt-rank__mv { display: block; font-size: 11.5px; font-weight: 700; margin-top: 6px; }
+  .rt-rank__mv .badge { font-size: 10px; padding: 0 4px; }
+  .rank-table .rt-img { width: 118px !important; }
+  .rank-table .rt-img img { width: 112px !important; }
+  .rt-work { vertical-align: top !important; padding-top: 10px !important; }
+  .rt-work a.rt-title { font-size: 14px; -webkit-line-clamp: 4; }
+  .rank-table .rt-stat { vertical-align: top; padding-top: 12px; }
+}
+/* FANZA へ出す方の表紙にも再生ボタン（12-14 Ray「再生ボタン入れる？」） */
+.work-media--out { position: relative; }
+.play-mark { position: absolute; left: 50%; top: calc(50% - 18px); transform: translate(-50%, -50%); background: rgba(0,0,0,.72); color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: 15px; white-space: nowrap; pointer-events: none; }
