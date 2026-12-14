@@ -373,3 +373,53 @@ picture { display: contents; }
 /* FANZA へ出す方の表紙にも再生ボタン（12-14 Ray「再生ボタン入れる？」） */
 .work-media--out { position: relative; }
 .play-mark { position: absolute; left: 50%; top: calc(50% - 18px); transform: translate(-50%, -50%); background: rgba(0,0,0,.72); color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: 15px; white-space: nowrap; pointer-events: none; }
+
+/* 12-14 画像の大きさを作品ごとに揃える（Ray「商品によって大きさが違う」） */
+.mini > a:first-child { flex: none; }
+.mini img { width: 96px !important; height: auto; aspect-ratio: 1541 / 2184; object-fit: cover; }
+.work-media--cover img { aspect-ratio: 800 / 538; object-fit: contain; background: #000; }
+.samples img { object-fit: contain; background: #111; }
+@media (max-width: 600px) {
+  .work-media--cover img { aspect-ratio: 1541 / 2184; object-fit: contain; }
+  .mini img { width: 88px !important; }
+}
+/* 価格（アンカー・事実の期限） */
+.cta-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 14px 0 -4px; font-variant-numeric: tabular-nums; }
+.cta-price s { color: var(--sub); font-size: 13px; }
+.cta-price b { font-size: 22px; font-weight: 800; color: var(--ink); }
+.cta-off { background: var(--red); color: #fff; font-weight: 800; font-size: 12.5px; padding: 1px 7px; border-radius: 3px; }
+.cta-min { color: var(--red); font-weight: 700; font-size: 13px; }
+.cta-end { color: var(--ink); font-weight: 700; font-size: 13px; background: #fff4d6; border: 1px solid #f0d58a; padding: 0 6px; border-radius: 3px; }
+/* スマホの固定ボタン */
+.sticky-cta { display: none; }
+@media (max-width: 859px) {
+  .sticky-cta { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(17,17,17,.96); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); transform: translateY(110%); transition: transform .2s ease; }
+  .sticky-cta.is-on { transform: none; }
+  .sticky-cta a { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none !important; }
+  .sticky-cta img { width: 40px; aspect-ratio: 1541 / 2184; object-fit: cover; border-radius: 3px; flex: none; }
+  .sticky-cta__info { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 12.5px; line-height: 1.35; }
+  .sticky-cta__info b { font-size: 13.5px; letter-spacing: .03em; }
+  .sticky-cta__info s { color: #aaa; margin-right: 5px; }
+  .sticky-cta__info em { font-style: normal; color: #ff8aa3; font-weight: 800; margin-left: 5px; }
+  .sticky-cta__btn { flex: none; background: var(--red); color: #fff; font-weight: 800; font-size: 15px; padding: 11px 16px; border-radius: 6px; }
+  body:has(.sticky-cta) .site-footer { padding-bottom: 90px; }
+}
+/* 表が作品名に押されて表紙が縮まないように（どのページでも同じ大きさ） */
+.rank-table .rt-img { min-width: 140px; }
+.rank-table .rt-img img { max-width: none; }
+.rank-table .rt-work { min-width: 130px; }
+@media (max-width: 600px) { .rank-table .rt-img { min-width: 118px; } }
+.rank-table.actress-table .rt-img, .actress-table .rt-img { width: 56px !important; min-width: 56px; }
+.actress-table .rt-img img { width: 44px !important; height: 44px !important; aspect-ratio: 1; border-radius: 50%; }
+@media (max-width: 600px) { .rank-table .rt-work { min-width: 0; } .rank-table .rt-stat { padding-left: 2px; padding-right: 0; } }
+@media (max-width: 400px) {
+  .rank-table .rt-img { min-width: 104px; width: 104px !important; }
+  .rank-table .rt-img img { width: 98px !important; }
+  .rt-rank { width: 2em !important; font-size: 16px !important; }
+  .dr { min-width: 3.4em; padding: 2px 4px; }
+}
+.rt-work a.rt-title, .rt-meta { overflow-wrap: anywhere; word-break: break-all; }
+.day-table thead th small { white-space: normal; }
+@media (max-width: 400px) { .day-table thead th { white-space: normal; } }
+.rank-table.actress-table .rt-img { width: 56px !important; min-width: 56px; }
+.rank-table.actress-table .rt-img img { width: 44px !important; height: 44px !important; }

@@ -4,7 +4,7 @@ import Base from '../../layouts/Base.astro';
 import RankChart from '../../components/RankChart.astro';
 import MiniWork from '../../components/MiniWork.astro';
 import { priceStats } from '../../lib/prices';
-import { isIndexable, works, stats, deptStats, headline, hasActressPage, DEPT_NAME, DEPTH, latestDay, rankDays, totals, weekly, jpDate, mdJp, md, yen, isUpcoming, largeImage, coverImg, posterImg, sampleImg, weekPath, weekLabel, q, type Work } from '../../lib/model';
+import { isIndexable, works, stats, deptStats, headline, hasActressPage, DEPT_NAME, DEPTH, latestDay, rankDays, totals, weekly, jpDate, mdJp, md, yen, isUpcoming, today, largeImage, coverImg, posterImg, sampleImg, weekPath, weekLabel, q, type Work } from '../../lib/model';
 
 export function getStaticPaths() {
   return works.map((work) => ({ params: { slug: work.slug }, props: { work } }));
@@ -56,6 +56,10 @@ const moveMark = (n?: number) => (n === undefined ? '' : n > 0 ? `↑${n.toLocal
 const moveCls = (n?: number) => (n === undefined ? '' : n > 0 ? 'mv-up' : n < 0 ? 'mv-down' : 'mv-same');
 const weekdayJp = (d: string) => '日月火水木金土'[new Date(`${d}T00:00:00Z`).getUTCDay()];
 const cover = coverImg(work);
+// 12-14 行動経済学（事実だけ）：ゼロ価格（FANZA のサンプルは無料）・アンカー（定価→今の価格）・期限は FANZA のセールの終わりの日だけ・社会的証明は上位◯%
+const ctaText = upcoming ? 'FANZAで予約・詳細を見る' : work.movieSrc ? '▶ 無料のサンプル動画を見る' : 'FANZAで見る';
+const pct = todaySogo ? Math.max(0.1, Math.round((todaySogo / totals[latestDay]) * 1000) / 10) : null;
+const onSale = Boolean(price && price.offPercent > 0);
 const poster = posterImg(work);
 // 見出し（12-12 Ray のシート 10行目「H1 をデータ主役に」）：予約 → 発売後の動きがあればそれ、無ければ部門の最高位
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
@@ -104,7 +108,7 @@ const samples = (work.samples ?? []).slice(0, 12);
       <a class="work-score" href="#score">
         <span class="ws ws--best"><small>{DEPT_NAME[head.dept]} 最高位</small><b>{head.stat.best!.rank}<i>位</i></b><small>{mdJp(head.stat.best!.day)}</small></span>
         <span class="ws"><small>最新（{md(latestDay)}）</small>{nowDept.stat.today ? <b>{nowDept.stat.today}<i>位</i></b> : <b class="ws--out">番付外</b>}<small>{DEPT_NAME[nowDept.dept]}</small></span>
-        <span class="ws"><small>総合（全作品）</small>{todaySogo ? <b>{todaySogo.toLocaleString()}<i>位</i></b> : <b class="ws--out">記録なし</b>}<small>{totals[latestDay].toLocaleString()}作品中</small></span>
+        <span class="ws"><small>総合（全作品）</small>{todaySogo ? <b>{todaySogo.toLocaleString()}<i>位</i></b> : <b class="ws--out">記録なし</b>}<small>{pct !== null ? `上位${pct}%` : `${totals[latestDay].toLocaleString()}作品中`}</small></span>
         <span class="ws"><small>{weeksTotal ? '週間番付' : '番付入り'}</small><b>{weeksTotal || head.stat.days}<i>{weeksTotal ? '週' : '日'}</i></b><small>{weeksTotal ? '在位' : `${rankDays.length}日中`}</small></span>
       </a>
       <table class="facts">
@@ -124,7 +128,16 @@ const samples = (work.samples ?? []).slice(0, 12);
           {work.genres.length > 0 && <tr><th>ジャンル</th><td>{work.genres.map((g) => g.name).join('・')}</td></tr>}
         </tbody>
       </table>
-      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の上" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
+      {price && (
+        <p class="cta-price">
+          {onSale && <s>{yen(price.listPrice)}</s>}
+          <b>{yen(price.current)}〜</b>
+          {onSale && <span class="cta-off">{price.offPercent}%OFF</span>}
+          {onSale && price.diffFromMin === 0 && <span class="cta-min">記録上の最安</span>}
+          {price.currentSale?.end && price.currentSale.end >= today && <span class="cta-end">セールは{mdJp(price.currentSale.end)}まで</span>}
+        </p>
+      )}
+      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の上" data-cid={work.slug} data-top-cta>{ctaText}<small>外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
     </div>
   </div>
 
@@ -243,8 +256,27 @@ const samples = (work.samples ?? []).slice(0, 12);
     <section class="section">
       <h2>サンプル画像<small>FANZA公式</small></h2>
       <div class="samples">{samples.map((src) => { const im = sampleImg(src); return <img src={im.src} srcset={im.srcset} sizes="(min-width: 1120px) 175px, (min-width: 600px) 30vw, 100vw" alt="" loading="lazy" decoding="async" width="800" height="450" />; })}</div>
-      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>{work.code}・外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
+      <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>{ctaText}<small>{work.code}・外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
     </section>
   )}
-  {samples.length === 0 && <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>{work.code}・外部サイト FANZA（DMM）の作品ページへ ↗</small></a>}
+  {samples.length === 0 && <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>{ctaText}<small>{work.code}・外部サイト FANZA（DMM）の作品ページへ ↗</small></a>}
+  <div class="sticky-cta" data-sticky-cta>
+    <a href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="固定ボタン" data-cid={work.slug}>
+      <img src={posterImg(work).src} srcset={posterImg(work).srcset} sizes="40px" alt="" width="40" height="57" loading="lazy" decoding="async" />
+      <span class="sticky-cta__info"><b>{work.code}</b>{price ? <span>{onSale && <s>{yen(price.listPrice)}</s>}{yen(price.current)}〜{onSale && <em>{price.offPercent}%OFF</em>}</span> : <span>{DEPT_NAME[head.dept]} 最高{head.stat.best!.rank}位</span>}</span>
+      <span class="sticky-cta__btn">{upcoming ? '予約する' : work.movieSrc ? '▶ 無料サンプル' : 'FANZAで見る'}</span>
+    </a>
+  </div>
+  <script is:inline>
+    (function () {
+      var bar = document.querySelector('[data-sticky-cta]');
+      var top = document.querySelector('[data-top-cta]');
+      if (!bar || !top || !('IntersectionObserver' in window)) return;
+      // 上のボタンが画面より上に流れたら出す（最初の画面では出さない）
+      new IntersectionObserver(function (entries) {
+        var e = entries[0];
+        bar.classList.toggle('is-on', !e.isIntersecting && e.boundingClientRect.top < 0);
+      }).observe(top);
+    })();
+  </script>
 </Base>
