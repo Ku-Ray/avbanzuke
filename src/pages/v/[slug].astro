@@ -4,7 +4,7 @@ import Base from '../../layouts/Base.astro';
 import RankChart from '../../components/RankChart.astro';
 import MiniWork from '../../components/MiniWork.astro';
 import { priceStats } from '../../lib/prices';
-import { isIndexable, works, stats, deptStats, headline, hasActressPage, DEPT_NAME, DEPTH, latestDay, rankDays, totals, weekly, jpDate, mdJp, md, yen, isUpcoming, largeImage, weekPath, weekLabel, q, type Work } from '../../lib/model';
+import { isIndexable, works, stats, deptStats, headline, hasActressPage, DEPT_NAME, DEPTH, latestDay, rankDays, totals, weekly, jpDate, mdJp, md, yen, isUpcoming, largeImage, coverImg, posterImg, sampleImg, weekPath, weekLabel, q, type Work } from '../../lib/model';
 
 export function getStaticPaths() {
   return works.map((work) => ({ params: { slug: work.slug }, props: { work } }));
@@ -32,6 +32,31 @@ if (cmp.maker && work.maker) cmpRows.push([`同じメーカー（${work.maker.na
 if (cmp.preDays !== undefined) cmpRows.push(['予約の番付に初めて入った日', `発売の${cmp.preDays}日前`]);
 if (cmp.release) cmpRows.push([`発売日（${mdJp(cmp.release.day)}の記録）の総合順位`, `${cmp.release.pos.toLocaleString()}位`]);
 const price = priceStats(work.cid);
+// 毎日の順位（12-14 Ray「記録・順位をもっと見やすく」）：日付を縦に（新しい日が上）・部門と総合を横に。前の記録日からの上がり下がりを添える
+const sogoOf = new Map(series.map((p) => [p.day, p.pos]));
+type Cell = { text: string; kind: 'in' | 'out' | 'none'; move?: number };
+const cellOf = (dept: (typeof rows)[number]['dept'], daily: (number | null)[], i: number): Cell => {
+  const day = rankDays[i];
+  if (dept === 'yoyaku' && day >= work.date) return { text: '発売後', kind: 'none' };
+  if (dept === 'shinsaku' && day < work.date) return { text: '発売前', kind: 'none' };
+  const pos = daily[i];
+  if (pos === null || pos === undefined) return { text: '300位外', kind: 'none' };
+  const prev = i > 0 ? daily[i - 1] : null;
+  return { text: `${pos}位`, kind: pos <= DEPTH[dept] ? 'in' : 'out', move: prev ? prev - pos : undefined };
+};
+// 総合の部門は「総合（全作品の中）」の列にまとめる（同じ並び）。100位までを赤に
+const hasSogo = rows.some((r) => r.dept === 'sogo');
+const dayDepts = rows.filter((r) => r.dept !== 'sogo');
+const dayRows = rankDays.map((day, i) => {
+  const pos = sogoOf.get(day) ?? null;
+  const prevPos = i > 0 ? sogoOf.get(rankDays[i - 1]) ?? null : null;
+  return { day, cells: dayDepts.map(({ dept, stat: s }) => cellOf(dept, s.daily ?? [], i)), sogo: pos, sogoMove: pos && prevPos ? prevPos - pos : undefined };
+}).reverse();
+const moveMark = (n?: number) => (n === undefined ? '' : n > 0 ? `↑${n.toLocaleString()}` : n < 0 ? `↓${(-n).toLocaleString()}` : '→');
+const moveCls = (n?: number) => (n === undefined ? '' : n > 0 ? 'mv-up' : n < 0 ? 'mv-down' : 'mv-same');
+const weekdayJp = (d: string) => '日月火水木金土'[new Date(`${d}T00:00:00Z`).getUTCDay()];
+const cover = coverImg(work);
+const poster = posterImg(work);
 // 見出し（12-12 Ray のシート 10行目「H1 をデータ主役に」）：予約 → 発売後の動きがあればそれ、無ければ部門の最高位
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const after = rows.filter((r) => r.dept !== 'yoyaku' && r.stat.best && r.stat.best.day >= work.date).sort((a, b) => a.stat.best!.rank - b.stat.best!.rank)[0];
@@ -60,13 +85,13 @@ const samples = (work.samples ?? []).slice(0, 12);
       {work.movieSrc && abSample === 'play' ? (
         <div class="work-media work-media--cover sample-video" data-src={work.movieSrc} data-title={work.code}>
           <button type="button" class="sample-video__poster" data-sample-play aria-label={`${work.code} のサンプル動画を再生`}>
-            <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
+            <picture><source media="(max-width: 600px)" srcset={poster.srcset} sizes="100vw" /><img src={cover.src} srcset={cover.srcset} sizes="(min-width: 860px) 520px, 100vw" alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" /></picture>
             <span>▶ サンプル動画</span>
           </button>
         </div>
       ) : (
         <a class="work-media work-media--out work-media--cover" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の画像" data-cid={work.slug}>
-          <img src={largeImage(work)} alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" />
+          <picture><source media="(max-width: 600px)" srcset={poster.srcset} sizes="100vw" /><img src={cover.src} srcset={cover.srcset} sizes="(min-width: 860px) 520px, 100vw" alt={`${work.code} ${work.title}`} width="800" height="538" fetchpriority="high" /></picture>
           <span class="work-media__cap">FANZA（外部サイト）の作品ページでサンプル動画を見る ↗</span>
         </a>
       )}
@@ -75,12 +100,12 @@ const samples = (work.samples ?? []).slice(0, 12);
       <span class="work-code">{work.code}</span>
       {upcoming && <> <span class="badge badge--pre">{mdJp(work.date)} 発売予定</span></>}
       <h1 class="work-title">{work.title}</h1>
-      <p class="work-score">
-        <a href="#score"><b>{DEPT_NAME[head.dept]} 番付 最高{head.stat.best!.rank}位</b>（{md(head.stat.best!.day)}）</a>
-        {nowDept.stat.today && <span>最新 {DEPT_NAME[nowDept.dept]} {nowDept.stat.today}位</span>}
-        {todaySogo && <span>総合 {todaySogo.toLocaleString()}位／{totals[latestDay].toLocaleString()}作品</span>}
-        <span>番付入り{head.stat.days}日</span>
-      </p>
+      <a class="work-score" href="#score">
+        <span class="ws ws--best"><small>{DEPT_NAME[head.dept]} 最高位</small><b>{head.stat.best!.rank}<i>位</i></b><small>{mdJp(head.stat.best!.day)}</small></span>
+        <span class="ws"><small>最新（{md(latestDay)}）</small>{nowDept.stat.today ? <b>{nowDept.stat.today}<i>位</i></b> : <b class="ws--out">番付外</b>}<small>{DEPT_NAME[nowDept.dept]}</small></span>
+        <span class="ws"><small>総合（全作品）</small>{todaySogo ? <b>{todaySogo.toLocaleString()}<i>位</i></b> : <b class="ws--out">記録なし</b>}<small>{totals[latestDay].toLocaleString()}作品中</small></span>
+        <span class="ws"><small>{weeksTotal ? '週間番付' : '番付入り'}</small><b>{weeksTotal || head.stat.days}<i>{weeksTotal ? '週' : '日'}</i></b><small>{weeksTotal ? '在位' : `${rankDays.length}日中`}</small></span>
+      </a>
       <table class="facts">
         <tbody>
           <tr>
@@ -125,7 +150,7 @@ const samples = (work.samples ?? []).slice(0, 12);
       )}
       <div class="score">
         <div class="score__label">最新の順位（{DEPT_NAME[nowDept.dept]}）</div>
-        <div class="score__value">{nowDept.stat.today ? <>{nowDept.stat.today}<small>位</small></> : <small>番付外</small>}</div>
+        <div class="score__value">{nowDept.stat.today ? <>{nowDept.stat.today}<small>位</small></> : <span class="score__out">番付外</span>}</div>
         <div class="score__sub">{mdJp(latestDay)}の記録</div>
       </div>
       <div class="score">
@@ -141,49 +166,46 @@ const samples = (work.samples ?? []).slice(0, 12);
       FANZAの動画の全作品（{totals[latestDay].toLocaleString()}作品）の中の人気順。{firstSeen && `記録の最初は${mdJp(firstSeen)}の${series.find((p) => p.pos)!.pos!.toLocaleString()}位`}{bestSogo && `、最高${bestSogo.toLocaleString()}位`}{todaySogo && `、最新${todaySogo.toLocaleString()}位`}。縦の目盛りは上ほど上位（対数）。
     </p>
 
+
+    <h3>毎日の順位<span class="muted" style="font-weight:400;font-size:13px">（新しい日が上）</span></h3>
+    <div class="table-scroll">
+      <table class="day-table">
+        <thead><tr><th>日付</th>{dayDepts.map(({ dept }) => <th>{DEPT_NAME[dept]}<small>{DEPTH[dept]}位まで</small></th>)}<th>総合<small>{hasSogo ? `${DEPTH.sogo}位まで・` : ''}全作品の中</small></th></tr></thead>
+        <tbody>
+          {dayRows.map((r, i) => (
+            <tr class={i === 0 ? 'is-latest' : ''}>
+              <th>{md(r.day)}<small>（{weekdayJp(r.day)}）</small>{i === 0 && <span class="badge badge--new">最新</span>}</th>
+              {r.cells.map((c) => <td><span class={`dr dr--${c.kind}`}>{c.text}</span>{c.move !== undefined && <span class={`dm ${moveCls(c.move)}`}>{moveMark(c.move)}</span>}</td>)}
+              <td>{r.sogo ? <><span class={`dr ${hasSogo && r.sogo <= DEPTH.sogo ? 'dr--in' : 'dr--sogo'}`}>{r.sogo.toLocaleString()}位</span>{r.sogoMove !== undefined && <span class={`dm ${moveCls(r.sogoMove)}`}>{moveMark(r.sogoMove)}</span>}</> : <span class="dr dr--none">－</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="note"><span class="dr dr--in">赤</span>＝番付の中（{rows.map(({ dept }) => `${DEPT_NAME[dept]} ${DEPTH[dept]}位`).join('・')}まで）。↑↓は前の記録日からの動き。記録した日だけ（同じ並びで数えなかった日は除く）。</p>
+
+    <h3>部門ごとの成績</h3>
+    <div class="dept-cards">
+      {rows.map(({ dept, stat: s }) => (
+        <div class="dc">
+          <div class="dc__head"><a href={`/banzuke/${dept}`}>{DEPT_NAME[dept]} 番付</a><span class="muted">{DEPTH[dept]}位まで</span></div>
+          <dl class="dc__grid">
+            <div><dt>最高位</dt><dd>{s.best ? <><b class="dc__best">{s.best.rank}<i>位</i></b><small>{md(s.best.day)}</small></> : '－'}</dd></div>
+            <div><dt>初登場</dt><dd>{s.first ? <><b>{s.first.rank}<i>位</i></b><small>{md(s.first.day)}</small></> : '－'}</dd></div>
+            <div><dt>最新</dt><dd>{s.today ? <b>{s.today}<i>位</i></b> : <span class="muted">番付外</span>}</dd></div>
+            <div><dt>番付入り</dt><dd><b>{s.days}<i>日</i></b></dd></div>
+          </dl>
+          {s.weeks > 0 && <p class="dc__weeks">週間番付：{s.weekly.map((w, i) => <>{i > 0 && '・'}<a href={weekPath(w.id, dept)}>{weekLabel(weekly[w.id]).split('〜')[0]}週 {w.rank}位</a></>)}</p>}
+        </div>
+      ))}
+    </div>
+
     {cmpRows.length > 0 && (
       <>
         <h3>比べた記録<span class="muted" style="font-weight:400;font-size:13px">（{mdJp(latestDay)}の総合の並びで）</span></h3>
-        <table class="price-table">
-          <tbody>{cmpRows.map(([k, v]) => <tr><th style="width:auto">{k}</th><td><b>{v}</b></td></tr>)}</tbody>
-        </table>
+        <ul class="cmp-grid">{cmpRows.map(([k, v]) => { const m = v.match(/^([\d,]+)位／([\d,]+)作品$/); return <li><span class="cmp__label">{k}</span>{m ? <span class="cmp__value"><b>{m[1]}</b>位<span class="muted">／{m[2]}作品</span></span> : <span class="cmp__value"><b>{v}</b></span>}</li>; })}</ul>
       </>
     )}
-
-    <h3>部門ごとの成績</h3>
-    <div class="table-scroll">
-      <table class="dept-table">
-        <thead><tr><th>部門</th><th>最新</th><th>最高位</th><th>初登場</th><th>番付入り</th><th>週間</th></tr></thead>
-        <tbody>
-          {rows.map(({ dept, stat: s }) => (
-            <tr>
-              <td><a href={`/banzuke/${dept}`}>{DEPT_NAME[dept]}</a><span class="muted">（{DEPTH[dept]}位まで）</span></td>
-              <td>{s.today ? `${s.today}位` : '－'}</td>
-              <td>{s.best ? <><b>{s.best.rank}位</b><span class="muted">（{md(s.best.day)}）</span></> : '－'}</td>
-              <td>{s.first ? `${md(s.first.day)}・${s.first.rank}位` : '－'}</td>
-              <td>{s.days}日</td>
-              <td>{s.weeks ? <>{s.weekly.map((w, i) => <>{i > 0 && '・'}<a href={weekPath(w.id, dept)}>{weekLabel(weekly[w.id]).split('〜')[0]}週 {w.rank}位</a></>)}</> : '－'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-
-    <h3>部門ごとの毎日の順位</h3>
-    <div class="table-scroll">
-      <table class="dept-table">
-        <thead><tr><th>部門</th>{rankDays.map((d) => <th>{md(d)}</th>)}</tr></thead>
-        <tbody>
-          {rows.map(({ dept, stat: s }) => (
-            <tr>
-              <td>{DEPT_NAME[dept]}</td>
-              {(s.daily ?? []).map((pos, i) => <td>{dept === 'yoyaku' && rankDays[i] >= work.date ? <span class="muted">発売後</span> : dept === 'shinsaku' && rankDays[i] < work.date ? <span class="muted">発売前</span> : pos === null ? <span class="muted">300位外</span> : pos <= DEPTH[dept] ? <b>{pos}位</b> : <span class="muted">{pos}位</span>}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p class="note">太字＝番付（{rows.map(({ dept }) => `${DEPT_NAME[dept]} ${DEPTH[dept]}位`).join('・')}まで）の中。記録した日だけ（同じ並びで数えなかった日は除く）。</p>
   </section>
 
   {price && (
@@ -195,7 +217,7 @@ const samples = (work.samples ?? []).slice(0, 12);
           <tr><th>記録上の最安</th><td>{yen(price.min)}〜（{jpDate(price.minDate)}）{price.diffFromMin === 0 ? <span class="sale">今が記録上の最安と同じ</span> : <span class="muted">今より{yen(price.diffFromMin)}安かった</span>}</td></tr>
           {price.currentSale && <tr><th>今のセール</th><td>{price.currentSale.name}{price.currentSale.end && `（${mdJp(price.currentSale.end)}まで）`}</td></tr>}
           {price.lastSale && <tr><th>前のセール</th><td>{price.lastSale.name}（{mdJp(price.lastSale.begin)}〜{price.lastSale.end && mdJp(price.lastSale.end)}{price.lastSale.price !== undefined && `・${yen(price.lastSale.price)}〜`}）</td></tr>}
-          {work.deliveries && work.deliveries.length > 0 && <tr><th>配信の種類</th><td>{work.deliveries.filter((d) => d.price !== undefined).map((d) => `${({ hd: 'HD', download: 'ダウンロード', stream: 'ストリーミング', iosdl: 'iOSダウンロード', androiddl: 'Androidダウンロード', '4k': '4K', vrdl: 'VRダウンロード', vrstream: 'VRストリーミング', '8kvr': '8KVR' } as Record<string, string>)[d.type] ?? d.type} ${yen(d.price)}`).join('・')}</td></tr>}
+          {work.deliveries && work.deliveries.length > 0 && <tr><th>配信の種類</th><td><ul class="deliv">{work.deliveries.filter((d) => d.price !== undefined).map((d) => <li><span>{({ hd: 'HD', download: 'ダウンロード', stream: 'ストリーミング', iosdl: 'iOSダウンロード', androiddl: 'Androidダウンロード', '4k': '4K', vrdl: 'VRダウンロード', vrstream: 'VRストリーミング', '8kvr': '8KVR' } as Record<string, string>)[d.type] ?? d.type}</span><b>{yen(d.price)}</b></li>)}</ul></td></tr>}
         </tbody>
       </table>
       <p class="note">価格は FANZA の作品情報を毎日記録したもの（{jpDate(price.asOf)}時点）。今の価格は FANZA のページでお確かめください。</p>
@@ -219,7 +241,7 @@ const samples = (work.samples ?? []).slice(0, 12);
   {samples.length > 0 && (
     <section class="section">
       <h2>サンプル画像<small>FANZA公式</small></h2>
-      <div class="samples">{samples.map((src) => <img src={src.replace(/jp-(\d+)\.jpg$/, "-$1.jpg")} alt="" loading="lazy" decoding="async" width="300" height="200" />)}</div>
+      <div class="samples">{samples.map((src) => { const im = sampleImg(src); return <img src={im.src} srcset={im.srcset} sizes="(min-width: 1120px) 175px, (min-width: 600px) 30vw, 100vw" alt="" loading="lazy" decoding="async" width="800" height="450" />; })}</div>
       <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の下" data-cid={work.slug}>FANZAで{upcoming ? '予約・詳細を見る' : '見る'}<small>{work.code}・外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
     </section>
   )}

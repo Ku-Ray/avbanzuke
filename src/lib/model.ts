@@ -178,6 +178,17 @@ export const castText = (work: Work, max = 2) => {
 export const isUpcoming = (work: Work) => work.date > today;
 export const thumbOf = (work: Work) => work.thumb || work.image;
 export const largeImage = (work: Work) => (work.image ?? '').replace(/ps\.jpg$/, 'pl.jpg');
+// 画像を画面に合った大きさで（12-14 Ray「画像がぼやける」）：DMM の画像サーバー awsimgsrc は元が大きく（表紙 2184px・縦の表紙 1541px）、?w= で縮めて webp で返す。
+// pics.dmm.co.jp の ps.jpg（147px）・サンプルの -1.jpg（120px）を引き伸ばしていたのがぼやけの元
+const AWS_W = (url: string, w: number) => url.startsWith('https://pics.dmm.co.jp/') ? `${url.replace('https://pics.dmm.co.jp/', 'https://awsimgsrc.dmm.co.jp/pics_dig/')}?w=${w}&f=webp` : url;
+const srcsetOf = (url: string, widths: number[]) => url.startsWith('https://pics.dmm.co.jp/') ? widths.map((w) => `${AWS_W(url, w)} ${w}w`).join(', ') : undefined;
+export interface Img { src: string; srcset?: string }
+// 横の表紙（pl・表と裏）
+export const coverImg = (work: Work): Img => { const u = largeImage(work); return u ? { src: AWS_W(u, 800), srcset: srcsetOf(u, [600, 900, 1200, 1800]) } : { src: thumbOf(work) }; };
+// 縦の表紙（ps＝表だけ）。カード・表・スマホの作品ページ
+export const posterImg = (work: Work): Img => { const u = (work.image ?? work.thumb ?? '').replace(/pl\.jpg$/, 'ps.jpg'); return u ? { src: AWS_W(u, 360), srcset: srcsetOf(u, [180, 270, 360, 540, 800, 1100]) } : { src: thumbOf(work) }; };
+// サンプル画像（jp-N＝800px が元の大きさ）
+export const sampleImg = (url: string): Img => ({ src: AWS_W(url, 800), srcset: srcsetOf(url, [400, 800]) });
 export const weekLabel = (week: { monday: string; sunday: string }) => `${mdJp(week.monday)}〜${mdJp(week.sunday)}`;
 export const weekPath = (id: string, dept: Dept = 'sogo') => `/weekly/${id}/${dept}`;
 export const q = (title: string, n = 24) => `『${title.length > n ? `${title.slice(0, n).trim()}…` : title}』`;

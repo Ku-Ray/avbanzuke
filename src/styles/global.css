@@ -113,9 +113,6 @@ h1, h2, h3 { line-height: 1.4; }
 .work-title { font-size: 18px !important; margin: 8px 0 14px !important; line-height: 1.55; }
 .work-top { margin: 6px 0 14px; }
 .work-name { font-size: 15px; font-weight: 700; line-height: 1.6; margin: 0 0 12px; }
-.work-score { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: -4px 0 14px; padding: 10px 12px; background: #fff6f8; border: 1px solid #f3c2cd; border-radius: 6px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
-.work-score a { color: var(--red); }
-.work-score span { color: var(--ink); }
 .work-media { background: #000; border-radius: 6px; overflow: hidden; position: relative; }
 .work-media img { width: 100%; }
 .work-media--out { display: block; text-decoration: none !important; }
@@ -146,9 +143,11 @@ h1, h2, h3 { line-height: 1.4; }
 .dept-table th:first-child, .dept-table td:first-child { text-align: left; }
 .dept-table thead th { font-size: 12px; color: var(--sub); font-weight: 500; border-bottom: 2px solid var(--ink); }
 .chart { width: 100%; height: auto; display: block; margin-top: 8px; }
-.chart { max-width: 600px; }
-.chart text { font-size: 11px; fill: #777; font-family: inherit; }
-.chart .pt-label { fill: var(--ink); font-weight: 700; font-size: 12px; }
+.chart { max-width: 520px; }
+.chart text { font-size: 12px; fill: #666; font-family: inherit; font-variant-numeric: tabular-nums; }
+.chart .pt-label { fill: var(--ink); font-weight: 800; font-size: 12.5px; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.chart .pt-label.is-best { fill: var(--red); font-size: 13.5px; }
+.chart .band-label { fill: #d1002c; font-size: 11px; font-weight: 700; }
 
 /* 価格の記録 */
 .price-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -283,3 +282,74 @@ h1, h2, h3 { line-height: 1.4; }
 .tc-title, .clamp2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .tc-hero .tc-title { -webkit-line-clamp: 3; }
 .top1 { scroll-padding-left: 16px; } @media (min-width: 1024px) { .top1 { scroll-padding-left: 0; } }
+
+/* 12-14 作品ページの記録を見やすく（Ray「記録・順位をもっと見やすく・画像がぼやける」） */
+picture { display: contents; }
+.work-score { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: -4px 0 14px; padding: 0; background: #fff; border: 1px solid #f3c2cd; border-radius: 8px; overflow: hidden; text-decoration: none !important; color: var(--ink); }
+.ws { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px 4px 9px; border-left: 1px solid #f6dbe1; line-height: 1.25; min-width: 0; }
+.ws:first-child { border-left: 0; }
+.ws small { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ws b { font-size: 24px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; margin: 3px 0 2px; letter-spacing: -.01em; }
+.ws b i, .dc b i { font-style: normal; font-size: .52em; margin-left: 1px; }
+.ws--best { background: #fff3f6; }
+.ws--best b { color: var(--red); font-size: 28px; }
+.ws b.ws--out { font-size: 15px; color: var(--sub); margin: 8px 0 6px; }
+@media (max-width: 380px) { .ws b { font-size: 20px; } .ws--best b { font-size: 24px; } }
+.score__out { font-size: 18px; color: var(--sub); }
+.score__value { font-size: 30px; }
+/* 毎日の順位（日付が縦） */
+.day-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.day-table thead th { font-size: 12.5px; color: var(--ink); font-weight: 700; text-align: center; padding: 6px 6px 7px; border-bottom: 2px solid var(--ink); white-space: nowrap; line-height: 1.3; }
+.day-table thead th small { display: block; font-size: 10.5px; color: var(--sub); font-weight: 500; }
+.day-table thead th:first-child { text-align: left; }
+.day-table tbody th { text-align: left; font-weight: 700; padding: 8px 6px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.day-table tbody th small { color: var(--sub); font-weight: 500; font-size: 11.5px; }
+.day-table tbody th .badge { margin-left: 4px; }
+.day-table td { text-align: center; padding: 7px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.day-table tr.is-latest th, .day-table tr.is-latest td { background: #fffafb; }
+.dr { display: inline-block; min-width: 4.2em; padding: 2px 8px; border-radius: 4px; font-weight: 700; }
+.dr--in { background: var(--red); color: #fff; }
+.dr--out { background: #f1f1f1; color: #444; }
+.dr--sogo { background: #f1f1f1; color: #444; }
+.dr--none { color: #aaa; font-weight: 500; font-size: 12.5px; min-width: 0; padding: 0; }
+.dm { display: inline-block; font-size: 11.5px; font-weight: 700; margin-left: 4px; min-width: 2.6em; text-align: left; }
+.note .dr { min-width: 0; padding: 0 6px; font-size: 11.5px; }
+/* 部門ごとの成績（カード） */
+.dept-cards { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .dept-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dc { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; background: #fcfcfc; }
+.dc__head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; font-size: 15px; margin-bottom: 8px; }
+.dc__head a { color: var(--ink); }
+.dc__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.dc__grid > div { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px 4px; text-align: center; }
+.dc__grid dt { font-size: 11px; color: var(--sub); }
+.dc__grid dd { margin: 0; line-height: 1.25; display: flex; flex-direction: column; align-items: center; }
+.dc__grid dd b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dc__grid dd small { font-size: 11px; color: var(--sub); }
+.dc__best { color: var(--red); }
+.dc__weeks { margin: 8px 0 0; font-size: 13px; }
+/* 比べた記録（カード） */
+.cmp-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.cmp-grid li { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; background: #fcfcfc; }
+.cmp__label { font-size: 12px; color: var(--sub); line-height: 1.5; }
+.cmp__value { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cmp__value b { font-size: 22px; font-weight: 800; margin-right: 1px; }
+@media (max-width: 600px) { .cmp-grid { grid-template-columns: 1fr 1fr; } }
+/* 配信の種類 */
+.deliv { list-style: none; margin: 0; padding: 0; }
+.deliv li { display: flex; justify-content: space-between; gap: 12px; max-width: 320px; }
+.deliv li + li { border-top: 1px dashed var(--line); }
+/* 縦の表紙を使うので、右半分で切らない */
+.tc-hero__img img, .tc__img img, .top1 img { object-position: center top; }
+@media (max-width: 600px) {
+  .work-media--cover img { aspect-ratio: 1541 / 2184; object-fit: cover; object-position: center; max-height: none; }
+}
+@media (max-width: 600px) {
+  .day-table { font-size: 13.5px; }
+  .day-table td { padding: 6px 2px; vertical-align: top; }
+  .day-table tbody th { padding: 7px 4px; }
+  .day-table tbody th .badge { display: none; }
+  .day-table tr.is-latest th { color: var(--red); }
+  .dr { min-width: 3.9em; padding: 2px 5px; }
+  .dm { display: block; margin: 1px 0 0; min-width: 0; text-align: center; font-size: 11px; line-height: 1.3; }
+}

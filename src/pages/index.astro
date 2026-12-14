@@ -3,7 +3,7 @@
 import Base from '../layouts/Base.astro';
 import RankTable, { type Row } from '../components/RankTable.astro';
 import TopCards from '../components/TopCards.astro';
-import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, thumbOf, largeImage, castText, actressBanzuke, actressMove, actressProfiles, hasActressPage, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
+import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, posterImg, castText, actressBanzuke, actressMove, actressProfiles, hasActressPage, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
 
 const rowsOf = (dept: Dept, n: number): Row[] =>
   daily[latestDay][dept].slice(0, n).map((cid, i) => ({
@@ -34,7 +34,7 @@ const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay
       const m = moveOf(cid, dept, 1);
       return (
         <a href={`/v/${w.slug}`}>
-          <img src={largeImage(w) || thumbOf(w)} alt={`${w.code} ${w.title}`} width="400" height="538" loading={dept === 'sogo' ? 'eager' : 'lazy'} fetchpriority={dept === 'sogo' ? 'high' : undefined} decoding="async" />
+          <img src={posterImg(w).src} srcset={posterImg(w).srcset} sizes="(min-width: 1024px) 220px, (min-width: 600px) 30vw, 78vw" alt={`${w.code} ${w.title}`} width="400" height="538" loading={dept === 'sogo' ? 'eager' : 'lazy'} fetchpriority={dept === 'sogo' ? 'high' : undefined} decoding="async" />
           <span class="top1__dept">{DEPT_NAME[dept]} 1位{m.kind === 'same' ? '・連続' : m.kind === 'new' ? '・初登場' : m.kind === 'up' ? `・↑${m.n}` : ''}</span>
           <span class="top1__body"><b>{w.code}</b>{castText(w) && <>{castText(w)}<br /></>}<span class="clamp2">{w.title}</span></span>
         </a>
@@ -72,7 +72,7 @@ const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay
           <div class="mv">
             <div class="mv__dept"><a href={`/banzuke/${x.dept}`}>{DEPT_NAME[x.dept]}</a></div>
             <a class="mv__top" href={`/v/${top.slug}`}>
-              <img src={thumbOf(top)} alt="" width="48" height="66" loading="lazy" />
+              <img src={posterImg(top).src} srcset={posterImg(top).srcset} sizes="72px" alt="" width="48" height="66" loading="lazy" />
               <span>
                 <span class="mv__label">1位</span>
                 <b>{top.code}</b>
