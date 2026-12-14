@@ -6,8 +6,8 @@ const rows = actressBanzuke.slice(0, 100);
 const moveText = (id: string, rank: number) => { const m = actressMove(id, rank); return m.kind === 'up' ? `↑${m.n}` : m.kind === 'down' ? `↓${m.n}` : m.kind === 'new' ? 'IN' : '→'; };
 const top = rows[0];
 ---
-<Base title={`AV女優番付（人気ランキング）｜${mdJp(latestDay)}のFANZA人気順から`} description={`${jpDate(latestDay)}のFANZA人気順の総合番付から作ったAV女優のランキング。出演作の順位を点数にして合計。1位は${top?.name}（${top?.points}点）。前日比つき。☆で推しに入れると毎日の順位を追えます。`} crumbs={[{ name: 'AV女優番付' }]} pageType="女優番付">
-  <h1>AV女優番付｜{jpDate(latestDay)}（{weekday(latestDay)}）</h1>
+<Base title={`人気AV女優ランキング｜今日のAV女優番付（${mdJp(latestDay)}・FANZA人気順から）`} description={`${jpDate(latestDay)}のFANZA人気順の総合番付から作ったAV女優のランキング。出演作の順位を点数にして合計。1位は${top?.name}（${top?.points}点）。前日比つき。☆で推しに入れると毎日の順位を追えます。`} crumbs={[{ name: 'AV女優番付' }]} pageType="女優番付">
+  <h1>人気AV女優ランキング｜AV女優番付 {jpDate(latestDay)}（{weekday(latestDay)}）</h1>
   <p class="lead">その日の総合番付（FANZAの人気順の100位まで）に入った出演作を、1位＝100点〜100位＝1点にして女優ごとに足した順位です。共演作は出演者みんなに同じ点。FANZAに出演者として記載のある女優だけ。{prevDay && `前日比は${mdJp(prevDay)}の記録との比較（IN＝前日は圏外）。`}☆を押すと<a href="/oshi">推し</a>に入り、毎日の順位をまとめて見られます。</p>
   <section class="section">
     <h2>今日の女優番付<small>{rows.length}人</small></h2>

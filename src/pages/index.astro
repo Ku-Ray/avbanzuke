@@ -25,8 +25,8 @@ const moves = DEPTS.map((dept) => {
 });
 const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay].sogo.indexOf(cid) + 1, work: workOf(cid)!, stats: [{ label: '発売日', value: `${mdJp(workOf(cid)!.date)}（${weekday(workOf(cid)!.date)}）` }] })).filter((row) => row.rank > 0 && row.work?.hasPage).slice(0, 10);
 ---
-<Base title={`今日のAV人気ランキング（FANZA）｜${mdJp(latestDay)}の番付`} description={`${jpDate(latestDay)}のFANZA人気順から作った、総合・予約・新作・企画・素人・VRの5部門の番付。前日からの上がり下がり、初登場、作品ごとの最高位と順位の推移を毎日記録しています。`} pageType="トップ">
-  <h1 class="top-h1">今日のAV人気ランキング｜{jpDate(latestDay)}（{weekday(latestDay)}）のAV番付</h1>
+<Base title={`AVランキング｜今日のFANZA人気ランキング（${mdJp(latestDay)}）の番付`} description={`${jpDate(latestDay)}のFANZA人気順から作った、総合・予約・新作・企画・素人・VRの5部門の番付。前日からの上がり下がり、初登場、作品ごとの最高位と順位の推移を毎日記録しています。`} pageType="トップ">
+  <h1 class="top-h1">今日のAVランキング｜{jpDate(latestDay)}（{weekday(latestDay)}）のFANZA人気ランキング</h1>
   <p class="top1-head">今日の1位<small>5部門・横にめくる →</small></p>
   <div class="top1">
     {DEPTS.map((dept) => {

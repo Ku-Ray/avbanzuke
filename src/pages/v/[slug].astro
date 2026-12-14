@@ -83,8 +83,10 @@ const statLine = (w: Work) => {
 const sameCast = work.actresses.length ? works.filter((w) => w.cid !== work.cid && w.actresses.some((a) => work.actresses.some((b) => a.id === b.id))).sort((a, b) => bestRank(a) - bestRank(b)).slice(0, 6) : [];
 const sameLabel = work.label ? works.filter((w) => w.cid !== work.cid && w.label?.id === work.label!.id && !sameCast.includes(w)).sort((a, b) => bestRank(a) - bestRank(b)).slice(0, 6) : [];
 
-const title = `${work.code}の番付記録：${story}${weeksTotal ? `・在位${weeksTotal}週` : ''}`;
-const description = `${work.code}${q(work.title, 28)}の番付の成績。${DEPT_NAME[head.dept]}番付の初登場は${mdJp(head.stat.first!.day)}の${head.stat.first!.rank}位、最高${head.stat.best!.rank}位（${mdJp(head.stat.best!.day)}）。FANZA人気順の毎日の推移${price ? 'と価格の記録' : ''}。`;
+// 12-15 レポート「品番と女優名の両方で拾う」：FANZA に記載の女優（2人まで）を品番の後ろに。価格は毎日変わるので題には入れず説明文へ
+const castShort = work.actresses.slice(0, 2).map((x) => x.name).join('・');
+const title = `${work.code}${castShort ? ` ${castShort}` : ''}｜番付記録：${story}${weeksTotal ? `・在位${weeksTotal}週` : ''}`;
+const description = `${work.code}${q(work.title, 28)}の番付の成績。${DEPT_NAME[head.dept]}番付の初登場は${mdJp(head.stat.first!.day)}の${head.stat.first!.rank}位、最高${head.stat.best!.rank}位（${mdJp(head.stat.best!.day)}）。FANZA人気順の毎日の推移${price ? `と価格の記録（${mdJp(price.asOf)}は${yen(price.current)}${price.offPercent > 0 ? `・${price.offPercent}%OFF` : ''}）` : ''}${work.subscription ? '・見放題ch デラックス対象' : ''}。`;
 const castLabel = work.actresses.length ? '出演' : work.fanCast.length ? '出演（特定済）' : '出演';
 const samples = (work.samples ?? []).slice(0, 12);
 ---
@@ -143,6 +145,7 @@ const samples = (work.samples ?? []).slice(0, 12);
           {price.currentSale?.end && price.currentSale.end >= today && <span class="cta-end">セールは{mdJp(price.currentSale.end)}まで</span>}
         </p>
       )}
+      {work.subscription && <p class="cta-sub">見放題ch デラックスの対象作品（FANZA の一覧から）。<a href="/mihoudai">見放題で見られる番付入り作品 →</a></p>}
       <a class="btn" href={work.link} target="_blank" rel="sponsored nofollow noopener" data-place="作品の上" data-cid={work.slug} data-top-cta>{ctaText}<small>外部サイト FANZA（DMM）の作品ページへ ↗</small></a>
     </div>
   </div>

@@ -28,9 +28,11 @@ const rows: Row[] = list.map((cid, i) => {
 const others = DEPTS.filter((d) => d !== dept);
 const common = commonSaleOf(list.slice(0, DEPTH[dept]));
 const top = workOf(list[0]);
+// 12-15 狙う語：総合＝AV人気ランキング・新作＝FANZA新作・予約・企画・素人・VR
+const KW: Record<Dept, string> = { sogo: 'AV人気ランキング 総合', yoyaku: 'FANZA予約ランキング', shinsaku: 'FANZA新作ランキング', kikaku: '素人・企画AVランキング', vr: 'AV VRランキング' };
 ---
-<Base title={`${DEPT_NAME[dept]} 番付（${mdJp(latestDay)}）FANZA人気順の${DEPTH[dept]}位まで`} description={`${jpDate(latestDay)}の${DEPT_NAME[dept]}番付（${DEPT_NOTE[dept]}）。FANZAの人気順を部門の中で並べ直した${DEPTH[dept]}位まで。前日比・最高位・番付入りの日数・初登場の日と順位を毎日記録しています。1位は${top?.code}。`} crumbs={[{ name: `${DEPT_NAME[dept]} 番付` }]} pageType="番付">
-  <h1>{DEPT_NAME[dept]} 番付｜{jpDate(latestDay)}（{weekday(latestDay)}）</h1>
+<Base title={`${KW[dept]}（${mdJp(latestDay)}）｜${DEPT_NAME[dept]} 番付・FANZA人気順の${DEPTH[dept]}位まで`} description={`${jpDate(latestDay)}の${DEPT_NAME[dept]}番付（${DEPT_NOTE[dept]}）。FANZAの人気順を部門の中で並べ直した${DEPTH[dept]}位まで。前日比・最高位・番付入りの日数・初登場の日と順位を毎日記録しています。1位は${top?.code}。`} crumbs={[{ name: `${DEPT_NAME[dept]} 番付` }]} pageType="番付">
+  <h1>{KW[dept]}｜{DEPT_NAME[dept]} 番付 {jpDate(latestDay)}（{weekday(latestDay)}）</h1>
   <p class="lead">{DEPT_NOTE[dept]}を、FANZAの人気順で並べ直した{DEPTH[dept]}位まで。{prevDay && `前日比は${mdJp(prevDay)}の記録との比較です。`}NEW＝この部門の番付に初めて入った作品、再＝前の記録の日には番付の外にいた作品。</p>
   <nav class="tabs" aria-label="部門">
     {DEPTS.map((d) => <a href={`/banzuke/${d}`} aria-current={d === dept ? 'page' : undefined}>{DEPT_NAME[d]}</a>)}

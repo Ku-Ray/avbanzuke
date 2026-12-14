@@ -1,0 +1,18 @@
+---
+// 月間番付の一覧（12-15）
+import Base from '../../layouts/Base.astro';
+import RankTable from '../../components/RankTable.astro';
+import { monthIds, monthDays, monthlyOf, monthDone, ymJp, workOf, mdJp, latestDay } from '../../lib/model';
+const months = [...monthIds].reverse().map((ym) => ({ ym, days: monthDays(ym), done: monthDone(ym), top: monthlyOf(ym, 'sogo', 10).map((r) => ({ rank: r.rank, work: workOf(r.cid)!, stats: [{ label: '点数', value: `<b>${r.points}</b>` }, { label: '最高位', value: `${r.best}位` }] })).filter((r) => r.work) }));
+---
+<Base title="AV人気ランキング 月間｜月間番付の一覧（FANZA人気順から）" description="AV番付の月間番付の一覧。FANZAの人気順を毎日記録して、月ごとに点数で足し上げた総合・予約・新作・企画・素人・VRの番付。月の途中は途中経過。" crumbs={[{ name: '月間番付' }]} pageType="月間">
+  <h1>月間番付（AV人気ランキング 月間）</h1>
+  <p class="lead">毎日記録している FANZA の人気順を、月ごとに点数で足し上げた番付です。点数の式は週間番付と同じ（<a href="/method">番付の決め方</a>）。売上の数字ではなく、人気順（売れ筋の目安）から数えています。</p>
+  {months.map((m) => (
+    <section class="section">
+      <h2><a href={`/monthly/${m.ym}/sogo`}>{ymJp(m.ym)}の月間番付</a><small>{m.done ? `${m.days.length}日分の記録` : `${mdJp(latestDay)}までの途中経過・${m.days.length}日分`}</small></h2>
+      <RankTable rows={m.top} moveLabel="" />
+      <p class="note"><a href={`/monthly/${m.ym}/sogo`}>総合の100位まで・ほかの部門 →</a></p>
+    </section>
+  ))}
+</Base>

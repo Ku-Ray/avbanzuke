@@ -465,3 +465,5 @@ picture { display: contents; }
 .sr__flow b { color: var(--red); font-size: 18px; }
 .sr__flow small { font-size: 11px; color: var(--sub); font-weight: 500; margin-left: 3px; }
 @media (max-width: 600px) { .sr__img img { width: 98px; } }
+.cta-sub { margin: 6px 0 8px; font-size: 13px; color: #555; }
+.cta-sub a { font-weight: 700; }

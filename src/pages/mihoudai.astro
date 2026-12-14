@@ -1,0 +1,48 @@
+---
+// 見放題で見られる番付入り作品（12-15 レポート「FANZA 見放題」）。見放題＝FANZA の「見放題ch デラックス」に入っている作品（API の一覧・7日おきに取得）
+import Base from '../layouts/Base.astro';
+import RankTable, { type Row } from '../components/RankTable.astro';
+import { DEPTS, DEPT_NAME, DEPTH, daily, latestDay, works, workOf, stats, headline, subscriptionFetched, jpDate, mdJp, weekday, type Dept, type Work } from '../lib/model';
+
+// 今日の番付（5部門のどれか）に入っている見放題の作品：いちばん上の部門の順位で並べる
+const todayBest = new Map<string, { dept: Dept; rank: number }>();
+for (const dept of DEPTS) daily[latestDay][dept].slice(0, DEPTH[dept]).forEach((cid, i) => {
+  const cur = todayBest.get(cid);
+  if (!cur || i + 1 < cur.rank) todayBest.set(cid, { dept, rank: i + 1 });
+});
+const todayRows: Row[] = [...todayBest.entries()]
+  .map(([cid, b]) => ({ work: workOf(cid), b }))
+  .filter((x): x is { work: Work; b: { dept: Dept; rank: number } } => Boolean(x.work?.subscription && x.work.hasPage))
+  .sort((a, b) => a.b.rank - b.b.rank || DEPTS.indexOf(a.b.dept) - DEPTS.indexOf(b.b.dept))
+  .map((x, i) => ({
+    rank: i + 1,
+    work: x.work,
+    stats: [
+      { label: '今日の順位', value: `${DEPT_NAME[x.b.dept]} <b>${x.b.rank}</b>位` },
+      { label: '最高位', value: `${stats[x.work.cid]?.depts[x.b.dept]?.best?.rank ?? x.b.rank}位` },
+    ],
+  }));
+// これまでに番付入りした見放題の作品（今日の番付の外）：最高位の良い順
+const pastRows: Row[] = works
+  .filter((w) => w.subscription && !todayBest.has(w.cid) && headline(w.cid)?.stat.best)
+  .sort((a, b) => headline(a.cid)!.stat.best!.rank - headline(b.cid)!.stat.best!.rank || headline(b.cid)!.stat.days - headline(a.cid)!.stat.days)
+  .slice(0, 60)
+  .map((w, i) => { const h = headline(w.cid)!; return { rank: i + 1, work: w, stats: [{ label: '最高位', value: `${DEPT_NAME[h.dept]} <b>${h.stat.best!.rank}</b>位` }, { label: '番付入り', value: `${h.stat.days}日` }] }; });
+const total = works.filter((w) => w.subscription).length;
+const top = todayRows[0]?.work;
+---
+<Base title={`FANZA見放題で見られる人気AVランキング｜今日の番付入り${todayRows.length}作品（${mdJp(latestDay)}）`} description={`FANZAの見放題（見放題ch デラックス）に入っている作品のうち、${jpDate(latestDay)}の番付に入った${todayRows.length}作品をFANZAの人気順で。${top ? `いちばん上は${top.code}。` : ''}これまでに番付入りした見放題の作品は${total}作品。`} crumbs={[{ name: '見放題で見られる番付入り' }]} pageType="見放題">
+  <h1>FANZA見放題で見られる人気作品｜{jpDate(latestDay)}（{weekday(latestDay)}）の番付から</h1>
+  <p class="lead">今日の番付（総合・予約・新作・企画・素人・VR）に入った作品のうち、FANZA の<b>見放題ch デラックス</b>に入っている{todayRows.length}作品です。月額の見放題で見られるので、単品で買わずに済みます。見放題に入っているかどうかは FANZA の API の一覧（{subscriptionFetched ? `${jpDate(subscriptionFetched)}に取得・7日おきに更新` : '7日おきに更新'}）からで、配信の状況は FANZA のページで確かめてください。</p>
+  <section class="section">
+    <h2>今日の番付に入った見放題の作品<small>{todayRows.length}作品・今日のいちばん上の部門の順位の順</small></h2>
+    {todayRows.length ? <RankTable rows={todayRows} moveLabel="" /> : <p>今日の番付に入った見放題の作品はありません。</p>}
+  </section>
+  {pastRows.length > 0 && (
+    <section class="section">
+      <h2>これまでに番付入りした見放題の作品<small>今日の番付の外・最高位の順に{pastRows.length}作品</small></h2>
+      <RankTable rows={pastRows} moveLabel="" />
+    </section>
+  )}
+  <p class="note">順位は FANZA の人気順を毎日記録したもの（非公式の集計）。<a href="/method">番付の決め方</a>。セールで安くなっている作品は<a href="/sale">セールと順位</a>。</p>
+</Base>

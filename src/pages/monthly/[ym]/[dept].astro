@@ -1,0 +1,58 @@
+---
+// 月間番付（12-15 レポート「AV 売上 ランキング」「AV ランキング 月間」）：その月の記録日の点数の合計で100位まで。月の途中は途中経過
+import Base from '../../../layouts/Base.astro';
+import RankTable, { type Row } from '../../../components/RankTable.astro';
+import { DEPTS, DEPT_NAME, DEPT_NOTE, monthIds, monthDays, monthlyOf, monthDone, ymJp, workOf, mdJp, latestDay, type Dept } from '../../../lib/model';
+
+export function getStaticPaths() {
+  return monthIds.flatMap((ym) => DEPTS.map((dept) => ({ params: { ym, dept } })));
+}
+const { ym, dept } = Astro.params as { ym: string; dept: Dept };
+const days = monthDays(ym);
+const done = monthDone(ym);
+const raw = monthlyOf(ym, dept);
+const rows: Row[] = raw.map((r) => ({
+  rank: r.rank,
+  work: workOf(r.cid)!,
+  stats: [
+    { label: '点数', value: `<b>${r.points}</b>` },
+    { label: '最高位', value: `${r.best}位` },
+    { label: '番付入り', value: `${r.days}日` },
+  ],
+})).filter((row) => row.work);
+const i = monthIds.indexOf(ym);
+const prevYm = i > 0 ? monthIds[i - 1] : undefined;
+const nextYm = i < monthIds.length - 1 ? monthIds[i + 1] : undefined;
+const top = rows[0]?.work;
+const fullDays = raw.filter((r) => r.days === days.length).length;
+const label = ymJp(ym);
+const state = done ? '' : `（${mdJp(latestDay)}までの途中経過）`;
+const title = dept === 'sogo'
+  ? `AV人気ランキング 月間（${label}）｜売れ筋の月間番付${done ? '' : '・途中経過'}`
+  : `${DEPT_NAME[dept]}のAV人気ランキング 月間（${label}）｜月間番付`;
+---
+<Base {title} description={`${label}の月間${DEPT_NAME[dept]}番付${state}。FANZAの人気順を毎日記録して、${days.length}日分の順位を点数にして足し上げた100位まで。1位は${top?.code}。最高位・番付入りの日数つき。`} crumbs={[{ name: '月間番付', path: '/monthly' }, { name: `${label} ${DEPT_NAME[dept]}` }]} pageType="月間">
+  <h1>{dept === 'sogo' ? `AV人気ランキング 月間（${label}）｜月間総合番付` : `月間${DEPT_NAME[dept]}番付｜${label}`}{done ? '' : <small>（途中経過）</small>}</h1>
+  <p class="lead">{DEPT_NOTE[dept]}の、{label}に記録した{days.length}日分（{days.map((d) => mdJp(d)).join('・')}）の FANZA 人気順から。点数＝毎日の部門の中の順位を 1位＝100点〜100位＝1点 にして足したもの。{done ? '' : '月の途中は毎日の記録で更新します。'}FANZA が公表している売上の数字ではなく、人気順（売れ筋の目安）から数えた順位です。</p>
+  <nav class="tabs" aria-label="部門">
+    {DEPTS.map((d) => <a href={`/monthly/${ym}/${d}`} aria-current={d === dept ? 'page' : undefined}>{DEPT_NAME[d]}</a>)}
+  </nav>
+  {raw.length > 1 && (
+    <section class="section">
+      <h2>この月の動き</h2>
+      <ul class="moves">
+        <li>1位は<a href={`/v/${top!.slug}`}>{top!.code}</a>（{raw[0].points}点・{raw[0].days}日番付入り・最高{raw[0].best}位）。2位との差は{raw[0].points - raw[1].points}点。</li>
+        <li>{days.length}日すべて番付に入っていた作品は{fullDays}作品。</li>
+      </ul>
+    </section>
+  )}
+  <section class="section">
+    <h2>{label}<small>{DEPT_NAME[dept]}・100位まで</small></h2>
+    <RankTable rows={rows} moveLabel="" />
+  </section>
+  <p class="note">
+    {prevYm && <a href={`/monthly/${prevYm}/${dept}`}>← {ymJp(prevYm)}</a>}
+    {nextYm && <> <a href={`/monthly/${nextYm}/${dept}`}>{ymJp(nextYm)} →</a></>}
+    {' '}週ごとの番付は<a href="/weekly">週間番付</a>、今日の順位は<a href={`/banzuke/${dept}`}>{DEPT_NAME[dept]} 番付</a>。<a href="/method">番付の決め方</a>。
+  </p>
+</Base>

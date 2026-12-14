@@ -2,16 +2,37 @@
 // セールと順位（12-14）：FANZA のセールの間に、作品の総合順位がどう動いたか。毎日の価格の記録と毎日の人気順の記録を重ねた一覧
 import Base from '../layouts/Base.astro';
 import { saleRisers, saleSummaries } from '../lib/saleRank';
-import { workPath, posterImg, castText, jpDate, mdJp, rankDays, latestDay, totals } from '../lib/model';
+import RankTable, { type Row } from '../components/RankTable.astro';
+import { priceStats } from '../lib/prices';
+import { workPath, posterImg, castText, jpDate, mdJp, rankDays, latestDay, totals, DEPTS, DEPTH, DEPT_NAME, daily, workOf, yen, type Dept } from '../lib/model';
 
 const sums = saleSummaries();
 const risers = saleRisers().slice(0, 60);
 const top = risers[0];
 const fmt = (n: number) => n.toLocaleString();
+// 12-15「FANZA セール」：今日の番付（5部門のどれか）に入っていて、今セールで安くなっている作品（価格の記録から）
+const best = new Map<string, { dept: Dept; rank: number }>();
+for (const dept of DEPTS) daily[latestDay][dept].slice(0, DEPTH[dept]).forEach((cid, i) => { const cur = best.get(cid); if (!cur || i + 1 < cur.rank) best.set(cid, { dept, rank: i + 1 }); });
+const onSaleRows: Row[] = [...best.entries()]
+  .map(([cid, b]) => ({ work: workOf(cid), b, p: priceStats(cid) }))
+  .filter((x) => x.work?.hasPage && x.p && x.p.offPercent > 0)
+  .sort((a, b) => a.b.rank - b.b.rank || DEPTS.indexOf(a.b.dept) - DEPTS.indexOf(b.b.dept))
+  .map((x, i) => ({ rank: i + 1, work: x.work!, stats: [
+    { label: '今の価格', value: `<b>${x.p!.offPercent}%OFF</b> ${yen(x.p!.current)}${x.p!.currentSale?.end && x.p!.currentSale.end >= latestDay ? `<br><small>${mdJp(x.p!.currentSale.end)}まで</small>` : ''}` },
+    { label: '今日の順位', value: `${DEPT_NAME[x.b.dept]} ${x.b.rank}位` },
+  ] })).slice(0, 100);
 ---
-<Base title={`FANZAのセールで順位はどれだけ上がる？｜セールと人気順の記録（${mdJp(latestDay)}）`} description={`FANZAのセールの間に、作品の総合人気順がどう動いたかを毎日の記録から。${top ? `いちばん上がったのは${top.work.code}（${top.e.name}）の${fmt(top.e.before!.pos)}位→${fmt(top.e.best!.pos)}位。` : ''}セールごとの前・中・後の順位の中央値と、セールで上がった作品の一覧。`} crumbs={[{ name: 'セールと順位' }]} pageType="セール">
-  <h1>FANZAのセールで、順位はどれだけ上がる？</h1>
+<Base title={`FANZAセール中の人気作品｜今日の番付入り${onSaleRows.length}作品とセールで上がった順位（${mdJp(latestDay)}）`} description={`${jpDate(latestDay)}の番付に入っていて、FANZAのセールで安くなっている${onSaleRows.length}作品（%OFF・セールの終わりの日つき）。FANZAのセールの間に、作品の総合人気順がどう動いたかを毎日の記録から。${top ? `いちばん上がったのは${top.work.code}（${top.e.name}）の${fmt(top.e.before!.pos)}位→${fmt(top.e.best!.pos)}位。` : ''}セールごとの前・中・後の順位の中央値と、セールで上がった作品の一覧。`} crumbs={[{ name: 'セールと順位' }]} pageType="セール">
+  <h1>FANZAセール中の人気作品と、セールで上がった順位</h1>
   <p class="lead">毎日記録している FANZA の価格と、全作品（{fmt(totals[latestDay])}作品）の人気順を重ねました。{jpDate(rankDays[0])}〜{jpDate(latestDay)}の記録です。</p>
+
+  {onSaleRows.length > 0 && (
+    <section class="section">
+      <h2>今セール中の番付入り作品<small>今日のいちばん上の部門の順位の順に{onSaleRows.length}作品</small></h2>
+      <RankTable rows={onSaleRows} moveLabel="" />
+      <p class="note">価格は毎日の記録（{mdJp(latestDay)}時点）から。セールの終わりの日は FANZA の記載がある作品だけ。買う前に FANZA のページで今の価格を確かめてください。</p>
+    </section>
+  )}
 
   {sums.length > 0 && (
     <section class="section">

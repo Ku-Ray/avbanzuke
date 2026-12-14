@@ -16,7 +16,8 @@ interface Props {
 const { title, description, crumbs = [], image, noindex = false, pageType = 'その他', abSample } = Astro.props as Props;
 const path = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '/') || '/';
 const canonical = new URL(path, SITE.url).href;
-const fullTitle = path === '/' ? `${SITE.fullName}｜FANZAの人気順を毎日記録するAVの番付` : `${title}｜${SITE.name}`;
+// 12-15 トップも狙う語（AVランキング・FANZA人気ランキング）を先に。サイト名は後ろ
+const fullTitle = `${title}｜${SITE.name}`;
 const breadcrumbLd = crumbs.length
   ? JSON.stringify({
       '@context': 'https://schema.org',
@@ -37,7 +38,9 @@ const NAV = [
   ['/banzuke/kikaku', '企画・素人'],
   ['/banzuke/vr', 'VR'],
   ['/weekly', '週間番付'],
-  ['/sale', 'セールと順位'],
+  ['/monthly', '月間番付'],
+  ['/sale', 'セール'],
+  ['/mihoudai', '見放題'],
   ['/joyu', '女優番付'],
   ['/oshi', '☆推し'],
   ['/method', '番付の決め方'],

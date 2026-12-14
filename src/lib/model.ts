@@ -117,13 +117,16 @@ for (const work of works) for (const ref of work.actresses) {
 }
 export const actresses = [...actressMap.values()].filter((actress) => actress.works.length >= 2);
 // index にする作品（12-12 Ray のシート 9行目「最初は数百ページ・記録が溜まるにつれ段階的に増やす」）
-// どこかの部門で番付入り INDEX_DAYS 日以上、または最高 INDEX_BEST 位以内。残りはページは置くが noindex（サイトマップにも出さない）
+// どこかの部門で番付入り INDEX_DAYS 日以上、最高 INDEX_TOP 位以内、または最高 INDEX_BEST 位以内で INDEX_BEST_DAYS 日以上。残りはページは置くが noindex（サイトマップにも出さない）
 export const INDEX_DAYS = 5;
 export const INDEX_BEST = 30;
 // 例外（12-13）：企画・素人の番付入り作品のうち、以前に検索からの流入の実績があった作品（src/index_extra.json・品番の slug）も index
 import indexExtra from '../index_extra.json';
 const INDEX_EXTRA = new Set<string>(indexExtra as string[]);
-export const isIndexable = (cid: string) => Object.values(stats[cid]?.depts ?? {}).some((d) => d?.best && (d.days >= INDEX_DAYS || d.best.rank <= INDEX_BEST))
+// 12-15 Ray「表示が増えてきた・アルゴリズムに慎重に・index は絞って品質を上げる」：最高30位でも番付入り1〜2日の作品は記録が浅い → 30位以内は3日以上。10位以内は1日でも残す
+export const INDEX_BEST_DAYS = 3;
+export const INDEX_TOP = 10;
+export const isIndexable = (cid: string) => Object.values(stats[cid]?.depts ?? {}).some((d) => d?.best && (d.days >= INDEX_DAYS || d.best.rank <= INDEX_TOP || (d.best.rank <= INDEX_BEST && d.days >= INDEX_BEST_DAYS)))
   || (!!stats[cid]?.depts?.kikaku?.best && INDEX_EXTRA.has(slugOf(cid)));
 // 女優ページは index にする作品が INDEX_JOYU 本以上のときだけ index
 export const INDEX_JOYU = 2;
@@ -221,3 +224,23 @@ export const actressMove = (id: string, rank: number): Move => {
   if (!prev) return { kind: 'new' };
   return prev > rank ? { kind: 'up', n: prev - rank } : prev < rank ? { kind: 'down', n: rank - prev } : { kind: 'same' };
 };
+
+// ---------- 見放題（12-15）：FANZA の「見放題ch デラックス」に入っている作品（AV大全の取得が7日おきに API で一覧を取る）----------
+export const subscriptionFetched: string = read('data/subscription.json', { fetched: '' }).fetched ?? '';
+
+// ---------- 月間番付（12-15）：その月の記録日の部門内の順位を週間と同じ点数（1位＝POINT_DEPTH点）にして足す。月の途中は「途中経過」----------
+export interface MonthlyRow { cid: string; rank: number; points: number; days: number; best: number }
+export const monthIds: string[] = [...new Set(rankDays.map((d) => d.slice(0, 7)))];
+export const monthDays = (ym: string) => rankDays.filter((d) => d.startsWith(ym));
+export const monthlyOf = (ym: string, dept: Dept, n = 100): MonthlyRow[] => {
+  const map = new Map<string, Omit<MonthlyRow, 'rank'>>();
+  for (const day of monthDays(ym)) (daily[day]?.[dept] ?? []).slice(0, POINT_DEPTH).forEach((cid, i) => {
+    const row = map.get(cid) ?? { cid, points: 0, days: 0, best: 999 };
+    row.points += POINT_DEPTH - i; row.days += 1; row.best = Math.min(row.best, i + 1);
+    map.set(cid, row);
+  });
+  return [...map.values()].sort((a, b) => b.points - a.points || a.best - b.best || b.days - a.days || a.cid.localeCompare(b.cid)).slice(0, n).map((row, i) => ({ ...row, rank: i + 1 }));
+};
+export const ymJp = (ym: string) => `${Number(ym.slice(0, 4))}年${Number(ym.slice(5, 7))}月`;
+// 月が終わっているか（その月の最後の日より後の記録がある）
+export const monthDone = (ym: string) => rankDays.some((d) => d.slice(0, 7) > ym);
