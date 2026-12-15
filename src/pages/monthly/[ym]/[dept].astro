@@ -2,7 +2,7 @@
 // 月間番付（12-15 レポート「AV 売上 ランキング」「AV ランキング 月間」）：その月の記録日の点数の合計で100位まで。月の途中は途中経過
 import Base from '../../../layouts/Base.astro';
 import RankTable, { type Row } from '../../../components/RankTable.astro';
-import { DEPTS, DEPT_NAME, DEPT_NOTE, monthIds, monthDays, monthlyOf, monthDone, ymJp, workOf, mdJp, latestDay, type Dept } from '../../../lib/model';
+import { DEPTS, DEPT_NAME, DEPT_NOTE, monthIds, monthDays, monthlyOf, monthDone, monthIndexable, MONTH_INDEX_DAYS, ymJp, workOf, mdJp, latestDay, type Dept } from '../../../lib/model';
 
 export function getStaticPaths() {
   return monthIds.flatMap((ym) => DEPTS.map((dept) => ({ params: { ym, dept } })));
@@ -10,6 +10,7 @@ export function getStaticPaths() {
 const { ym, dept } = Astro.params as { ym: string; dept: Dept };
 const days = monthDays(ym);
 const done = monthDone(ym);
+const indexable = monthIndexable(ym);
 const raw = monthlyOf(ym, dept);
 const rows: Row[] = raw.map((r) => ({
   rank: r.rank,
@@ -31,9 +32,9 @@ const title = dept === 'sogo'
   ? `AV人気ランキング 月間（${label}）｜売れ筋の月間番付${done ? '' : '・途中経過'}`
   : `${DEPT_NAME[dept]}のAV人気ランキング 月間（${label}）｜月間番付`;
 ---
-<Base {title} description={`${label}の月間${DEPT_NAME[dept]}番付${state}。FANZAの人気順を毎日記録して、${days.length}日分の順位を点数にして足し上げた100位まで。1位は${top?.code}。最高位・番付入りの日数つき。`} crumbs={[{ name: '月間番付', path: '/monthly' }, { name: `${label} ${DEPT_NAME[dept]}` }]} pageType="月間">
+<Base {title} description={`${label}の月間${DEPT_NAME[dept]}番付${state}。FANZAの人気順を毎日記録して、${days.length}日分の順位を点数にして足し上げた100位まで。1位は${top?.code}。最高位・番付入りの日数つき。`} crumbs={[{ name: '月間番付', path: '/monthly' }, { name: `${label} ${DEPT_NAME[dept]}` }]} pageType="月間" noindex={!indexable}>
   <h1>{dept === 'sogo' ? `AV人気ランキング 月間（${label}）｜月間総合番付` : `月間${DEPT_NAME[dept]}番付｜${label}`}{done ? '' : <small>（途中経過）</small>}</h1>
-  <p class="lead">{DEPT_NOTE[dept]}の、{label}に記録した{days.length}日分（{days.map((d) => mdJp(d)).join('・')}）の FANZA 人気順から。点数＝毎日の部門の中の順位を 1位＝100点〜100位＝1点 にして足したもの。{done ? '' : '月の途中は毎日の記録で更新します。'}FANZA が公表している売上の数字ではなく、人気順（売れ筋の目安）から数えた順位です。</p>
+  <p class="lead">{DEPT_NOTE[dept]}の、{label}に記録した{days.length}日分（{days.map((d) => mdJp(d)).join('・')}）の FANZA 人気順から。点数＝毎日の部門の中の順位を 1位＝100点〜100位＝1点 にして足したもの。{done ? '' : `月の途中は毎日の記録で更新します（記録が${MONTH_INDEX_DAYS}日分になるか月が終わるまでは、毎日・週間の番付と並びが近いので検索には出していません）。`}FANZA が公表している売上の数字ではなく、人気順（売れ筋の目安）から数えた順位です。</p>
   <nav class="tabs" aria-label="部門">
     {DEPTS.map((d) => <a href={`/monthly/${ym}/${d}`} aria-current={d === dept ? 'page' : undefined}>{DEPT_NAME[d]}</a>)}
   </nav>

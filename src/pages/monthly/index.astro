@@ -2,10 +2,11 @@
 // 月間番付の一覧（12-15）
 import Base from '../../layouts/Base.astro';
 import RankTable from '../../components/RankTable.astro';
-import { monthIds, monthDays, monthlyOf, monthDone, ymJp, workOf, mdJp, latestDay } from '../../lib/model';
+import { monthIds, monthDays, monthlyOf, monthDone, monthIndexable, ymJp, workOf, mdJp, latestDay } from '../../lib/model';
 const months = [...monthIds].reverse().map((ym) => ({ ym, days: monthDays(ym), done: monthDone(ym), top: monthlyOf(ym, 'sogo', 10).map((r) => ({ rank: r.rank, work: workOf(r.cid)!, stats: [{ label: '点数', value: `<b>${r.points}</b>` }, { label: '最高位', value: `${r.best}位` }] })).filter((r) => r.work) }));
+const anyIndexable = monthIds.some(monthIndexable);
 ---
-<Base title="AV人気ランキング 月間｜月間番付の一覧（FANZA人気順から）" description="AV番付の月間番付の一覧。FANZAの人気順を毎日記録して、月ごとに点数で足し上げた総合・予約・新作・企画・素人・VRの番付。月の途中は途中経過。" crumbs={[{ name: '月間番付' }]} pageType="月間">
+<Base title="AV人気ランキング 月間｜月間番付の一覧（FANZA人気順から）" description="AV番付の月間番付の一覧。FANZAの人気順を毎日記録して、月ごとに点数で足し上げた総合・予約・新作・企画・素人・VRの番付。月の途中は途中経過。" crumbs={[{ name: '月間番付' }]} pageType="月間" noindex={!anyIndexable}>
   <h1>月間番付（AV人気ランキング 月間）</h1>
   <p class="lead">毎日記録している FANZA の人気順を、月ごとに点数で足し上げた番付です。点数の式は週間番付と同じ（<a href="/method">番付の決め方</a>）。売上の数字ではなく、人気順（売れ筋の目安）から数えています。</p>
   {months.map((m) => (

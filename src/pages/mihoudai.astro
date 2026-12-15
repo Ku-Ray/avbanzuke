@@ -29,11 +29,36 @@ const pastRows: Row[] = works
   .slice(0, 60)
   .map((w, i) => { const h = headline(w.cid)!; return { rank: i + 1, work: w, stats: [{ label: '最高位', value: `${DEPT_NAME[h.dept]} <b>${h.stat.best!.rank}</b>位` }, { label: '番付入り', value: `${h.stat.days}日` }] }; });
 const total = works.filter((w) => w.subscription).length;
+// 12-15 部門会議（独自性）：見放題の作品と単品の作品を、自前の記録で比べる（最高位の中央値・番付入りの日数の中央値・今日の番付に占める割合）
+const med = (xs: number[]) => { if (!xs.length) return 0; const a = [...xs].sort((p, q) => p - q); return a[Math.floor((a.length - 1) / 2)]; };
+const ranked = works.filter((w) => headline(w.cid)?.stat.best);
+const groupOf = (sub: boolean) => { const g = ranked.filter((w) => Boolean(w.subscription) === sub); return { n: g.length, best: med(g.map((w) => headline(w.cid)!.stat.best!.rank)), days: med(g.map((w) => headline(w.cid)!.stat.days)), top10: g.filter((w) => headline(w.cid)!.stat.best!.rank <= 10).length }; };
+const cmp = { sub: groupOf(true), single: groupOf(false) };
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+const deptShare = DEPTS.map((dept) => { const list = daily[latestDay][dept].slice(0, DEPTH[dept]); const n = list.filter((cid) => workOf(cid)?.subscription).length; return { dept, n, all: list.length }; });
 const top = todayRows[0]?.work;
 ---
 <Base title={`FANZA見放題で見られる人気AVランキング｜今日の番付入り${todayRows.length}作品（${mdJp(latestDay)}）`} description={`FANZAの見放題（見放題ch デラックス）に入っている作品のうち、${jpDate(latestDay)}の番付に入った${todayRows.length}作品をFANZAの人気順で。${top ? `いちばん上は${top.code}。` : ''}これまでに番付入りした見放題の作品は${total}作品。`} crumbs={[{ name: '見放題で見られる番付入り' }]} pageType="見放題">
   <h1>FANZA見放題で見られる人気作品｜{jpDate(latestDay)}（{weekday(latestDay)}）の番付から</h1>
   <p class="lead">今日の番付（総合・予約・新作・企画・素人・VR）に入った作品のうち、FANZA の<b>見放題ch デラックス</b>に入っている{todayRows.length}作品です。月額の見放題で見られるので、単品で買わずに済みます。見放題に入っているかどうかは FANZA の API の一覧（{subscriptionFetched ? `${jpDate(subscriptionFetched)}に取得・7日おきに更新` : '7日おきに更新'}）からで、配信の状況は FANZA のページで確かめてください。</p>
+  <section class="section">
+    <h2>見放題の作品と単品の作品の成績<small>番付に入ったことのある{ranked.length}作品・自前の記録から</small></h2>
+    <table class="cmp">
+      <thead><tr><th></th><th>見放題</th><th>単品だけ</th></tr></thead>
+      <tbody>
+        <tr><th>作品数</th><td>{cmp.sub.n}</td><td>{cmp.single.n}</td></tr>
+        <tr><th>最高位（中央値）</th><td><b>{cmp.sub.best}</b>位</td><td><b>{cmp.single.best}</b>位</td></tr>
+        <tr><th>番付入りの日数（中央値）</th><td>{cmp.sub.days}日</td><td>{cmp.single.days}日</td></tr>
+        <tr><th>最高10位以内に入った割合</th><td>{pct(cmp.sub.top10, cmp.sub.n)}%（{cmp.sub.top10}作品）</td><td>{pct(cmp.single.top10, cmp.single.n)}%（{cmp.single.top10}作品）</td></tr>
+      </tbody>
+    </table>
+    <h3>今日の部門ごとの番付に占める見放題の作品</h3>
+    <ul class="moves">
+      {deptShare.map((d) => <li>{DEPT_NAME[d.dept]}：{d.all}作品中 <b>{d.n}作品</b>（{pct(d.n, d.all)}%）</li>)}
+    </ul>
+    <p class="note">最高位・番付入りの日数は、その作品のいちばん成績の良い部門の記録。見放題かどうかは{subscriptionFetched ? `${jpDate(subscriptionFetched)}の` : ''}FANZA の一覧からなので、途中で見放題に入った・外れた作品も今の状態で分けています。</p>
+  </section>
+
   <section class="section">
     <h2>今日の番付に入った見放題の作品<small>{todayRows.length}作品・今日のいちばん上の部門の順位の順</small></h2>
     {todayRows.length ? <RankTable rows={todayRows} moveLabel="" /> : <p>今日の番付に入った見放題の作品はありません。</p>}

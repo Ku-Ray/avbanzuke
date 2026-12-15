@@ -62,4 +62,25 @@ const jf = joyu.map((p) => p.facts).sort((a, b) => a - b);
 const thinJ = joyu.filter((p) => p.facts < MIN_JOYU);
 console.log(`originality: 女優 ${joyu.length}・自前の事実 最少${jf[0]}／中央 ${jf[Math.floor(jf.length / 2)]}`);
 if (thinJ.length) console.error(`originality: 女優ページの自前の事実が${MIN_JOYU}未満 ${thinJ.length}ページ（例 ${thinJ.slice(0, 5).map((p) => `${p.path}=${p.facts}`).join('・')}）`);
-if (thin.length || maxSim > MAX_SIM || thinJ.length) process.exit(1);
+// 12-15 部門会議（独自性）：順位表のページ（/banzuke/・/weekly/・/monthly/）どうしの「並びの近さ」
+//  ＝A の上位30作品のうち、B でも順位が±2以内にある割合。index のページどうしで MAX_ORDER を超えたら止める（記録の浅い月間番付が毎日の番付の写しにならないように）
+const MAX_ORDER = Number(process.env.MAX_ORDER ?? 0.35);
+const lists = htmlFiles('dist').filter((f) => /^\/(banzuke|weekly|monthly)\//.test(pathOf(f))).map((file) => {
+  const html = readFileSync(file, 'utf8');
+  const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+  const seen = [];
+  for (const m of main.matchAll(/href="\/v\/([^"]+)"/g)) if (!seen.includes(m[1])) seen.push(m[1]);
+  return { path: pathOf(file), noindex: /<meta name="robots" content="noindex/.test(html), top: seen.slice(0, 30) };
+}).filter((p) => p.top.length >= 20);
+let maxOrder = 0, orderPair = '';
+const tooClose = [];
+for (let i = 0; i < lists.length; i += 1) for (let j = i + 1; j < lists.length; j += 1) {
+  const a = lists[i], b = lists[j];
+  const near = a.top.filter((x, r) => { const s2 = b.top.indexOf(x); return s2 >= 0 && Math.abs(s2 - r) <= 2; }).length / a.top.length;
+  if (a.noindex || b.noindex) continue;
+  if (near > maxOrder) { maxOrder = near; orderPair = `${a.path} × ${b.path}`; }
+  if (near > MAX_ORDER) tooClose.push(`${a.path} × ${b.path}=${near.toFixed(2)}`);
+}
+console.log(`originality: 順位表 ${lists.length}（index ${lists.filter((p) => !p.noindex).length}）・並びの近さ 最大 ${maxOrder.toFixed(2)}（${orderPair}）`);
+if (tooClose.length) console.error(`originality: 並びが近すぎる順位表（index どうし）${tooClose.length}組（例 ${tooClose.slice(0, 5).join('・')}）`);
+if (thin.length || maxSim > MAX_SIM || thinJ.length || tooClose.length) process.exit(1);

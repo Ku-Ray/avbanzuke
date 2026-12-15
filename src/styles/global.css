@@ -467,3 +467,14 @@ picture { display: contents; }
 @media (max-width: 600px) { .sr__img img { width: 98px; } }
 .cta-sub { margin: 6px 0 8px; font-size: 13px; color: #555; }
 .cta-sub a { font-weight: 700; }
+/* 12-15 長い一覧をたたむ */
+.fold { margin: 12px 0 0; }
+.fold > summary { cursor: pointer; display: block; text-align: center; padding: 12px; border: 1px solid var(--line, #ddd); border-radius: 8px; font-weight: 700; font-size: 15px; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold[open] > summary { margin-bottom: 12px; }
+/* 12-15 見放題と単品の比べ */
+.cmp { width: 100%; border-collapse: collapse; font-size: 15px; margin: 8px 0 12px; }
+.cmp th, .cmp td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.cmp thead th { font-size: 13px; color: var(--sub); border-bottom: 2px solid var(--ink); }
+.cmp tbody th { text-align: left; font-weight: 500; }
+.cmp b { font-size: 20px; }

@@ -244,3 +244,6 @@ export const monthlyOf = (ym: string, dept: Dept, n = 100): MonthlyRow[] => {
 export const ymJp = (ym: string) => `${Number(ym.slice(0, 4))}年${Number(ym.slice(5, 7))}月`;
 // 月が終わっているか（その月の最後の日より後の記録がある）
 export const monthDone = (ym: string) => rankDays.some((d) => d.slice(0, 7) > ym);
+// 12-15 部門会議（独自性）：記録が浅い月は毎日・週間の番付とほぼ同じ並びになる → 月が終わるか記録が MONTH_INDEX_DAYS 日分になるまで noindex
+export const MONTH_INDEX_DAYS = 20;
+export const monthIndexable = (ym: string) => monthDone(ym) || monthDays(ym).length >= MONTH_INDEX_DAYS;
