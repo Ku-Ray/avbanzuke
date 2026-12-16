@@ -123,11 +123,15 @@ export const INDEX_BEST = 30;
 // 例外（12-13）：企画・素人の番付入り作品のうち、以前に検索からの流入の実績があった作品（src/index_extra.json・品番の slug）も index
 import indexExtra from '../index_extra.json';
 const INDEX_EXTRA = new Set<string>(indexExtra as string[]);
+// 12-16 一度 index で検索に表示された作品（GSC 表示3以上）は、決まりを変えても noindex に戻さない（src/index_keep.json・足すだけ・消さない）
+import indexKeep from '../index_keep.json';
+const INDEX_KEEP = new Set<string>(indexKeep as string[]);
 // 12-15 Ray「表示が増えてきた・アルゴリズムに慎重に・index は絞って品質を上げる」：最高30位でも番付入り1〜2日の作品は記録が浅い → 30位以内は3日以上。10位以内は1日でも残す
 export const INDEX_BEST_DAYS = 3;
 export const INDEX_TOP = 10;
 export const isIndexable = (cid: string) => Object.values(stats[cid]?.depts ?? {}).some((d) => d?.best && (d.days >= INDEX_DAYS || d.best.rank <= INDEX_TOP || (d.best.rank <= INDEX_BEST && d.days >= INDEX_BEST_DAYS)))
-  || (!!stats[cid]?.depts?.kikaku?.best && INDEX_EXTRA.has(slugOf(cid)));
+  || (!!stats[cid]?.depts?.kikaku?.best && INDEX_EXTRA.has(slugOf(cid)))
+  || INDEX_KEEP.has(slugOf(cid));
 // 女優ページは index にする作品が INDEX_JOYU 本以上のときだけ index
 export const INDEX_JOYU = 2;
 export const isActressIndexable = (actress: Actress) => actress.works.filter((w) => isIndexable(w.cid)).length >= INDEX_JOYU;
