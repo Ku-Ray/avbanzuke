@@ -53,8 +53,8 @@ const top = todayRows[0]?.work;
       </tbody>
     </table>
     <h3>今日の部門ごとの番付に占める見放題の作品</h3>
-    <ul class="moves">
-      {deptShare.map((d) => <li>{DEPT_NAME[d.dept]}：{d.all}作品中 <b>{d.n}作品</b>（{pct(d.n, d.all)}%）</li>)}
+    <ul class="share-grid">
+      {deptShare.map((d) => <li><span class="share__dept">{DEPT_NAME[d.dept]}</span><b>{pct(d.n, d.all)}<i>%</i></b><small>{d.all}作品中 {d.n}作品</small></li>)}
     </ul>
     <p class="note">最高位・番付入りの日数は、その作品のいちばん成績の良い部門の記録。見放題かどうかは{subscriptionFetched ? `${jpDate(subscriptionFetched)}の` : ''}FANZA の一覧からなので、途中で見放題に入った・外れた作品も今の状態で分けています。</p>
   </section>

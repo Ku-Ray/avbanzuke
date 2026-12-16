@@ -192,6 +192,8 @@ const samples = (work.samples ?? []).slice(0, 12);
 
     <SaleEffect effects={saleEffects} />
 
+    <div class={`score-pair${dayDepts.length <= 1 ? ' is-pair' : ''}`}>
+    <div>
     <h3>毎日の順位<span class="muted" style="font-weight:400;font-size:13px">（新しい日が上）</span></h3>
     <div class="table-scroll">
       <table class="day-table">
@@ -209,6 +211,8 @@ const samples = (work.samples ?? []).slice(0, 12);
     </div>
     <p class="note"><span class="dr dr--in">赤</span>＝番付の中（{rows.map(({ dept }) => `${DEPT_NAME[dept]} ${DEPTH[dept]}位`).join('・')}まで）。↑↓は前の記録日からの動き。記録した日だけ（同じ並びで数えなかった日は除く）。</p>
 
+    </div>
+    <div class="score-pair__side">
     <h3>部門ごとの成績</h3>
     <div class="dept-cards">
       {rows.map(({ dept, stat: s }) => (
@@ -231,6 +235,8 @@ const samples = (work.samples ?? []).slice(0, 12);
         <ul class="cmp-grid">{cmpRows.map(([k, v]) => { const m = v.match(/^([\d,]+)位／([\d,]+)作品$/); return <li><span class="cmp__label">{k}</span>{m ? <span class="cmp__value"><b>{m[1]}</b>位<span class="muted">／{m[2]}作品</span></span> : <span class="cmp__value"><b>{v}</b></span>}</li>; })}</ul>
       </>
     )}
+    </div>
+    </div>
   </section>
 
   {price && (

@@ -18,7 +18,7 @@ for (const cid of cids) {
 for (const file of workPages) {
   const html = readFileSync(file, 'utf8');
   if (!html.includes('番付の成績')) errors.push(`${pathOf(file)}: 成績の箱が無い`);
-  if (!html.includes('<svg class="chart"')) errors.push(`${pathOf(file)}: 順位のグラフが無い`);
+  if (!html.includes('<svg class="chart chart--pc"')) errors.push(`${pathOf(file)}: 順位のグラフが無い`);
 }
 let links = 0;
 for (const file of files) {

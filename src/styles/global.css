@@ -478,3 +478,34 @@ picture { display: contents; }
 .cmp thead th { font-size: 13px; color: var(--sub); border-bottom: 2px solid var(--ink); }
 .cmp tbody th { text-align: left; font-weight: 500; }
 .cmp b { font-size: 20px; }
+/* 12-17 Ray「バランスおかしい・グラフ見にくい」：グラフは PC で横幅いっぱい（別の図）・1つしか無いカードは横いっぱい・比べた記録は幅を埋める・毎日の順位は列が少なければ横に並べる */
+.chart--pc { display: none; max-width: none; }
+@media (min-width: 760px) {
+  .chart--sp { display: none; }
+  .chart--pc { display: block; }
+  .chart--pc text { font-size: 13px; }
+  .chart--pc .pt-label { font-size: 13.5px; }
+  .chart--pc .pt-label.is-best { font-size: 14.5px; }
+  .chart--pc .band-label { font-size: 12px; }
+  .chart--pc .sale-label { font-size: 12px; }
+}
+.chart--sp { max-width: 560px; }
+.dept-cards > .dc:only-child, .mini-list > li:only-child { grid-column: 1 / -1; }
+@media (min-width: 601px) { .cmp-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
+section .score-pair > div > h3:first-child { margin-top: 28px; }
+@media (min-width: 900px) {
+  .score-pair.is-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
+  .score-pair.is-pair .cmp-grid { grid-template-columns: minmax(0, 1fr); }
+  .score-pair.is-pair .cmp-grid li { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .score-pair.is-pair .cmp__value { white-space: nowrap; }
+  .score-pair.is-pair .score-pair__side { position: sticky; top: 12px; }
+}
+/* 列の少ない数字の表は横に伸ばしすぎない（12-17）・見放題の部門ごとの割合はカード */
+.dept-table, .cmp { max-width: 760px; margin-left: auto; margin-right: auto; }
+.share-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.share-grid li { border: 1px solid var(--line); border-radius: 8px; background: #fcfcfc; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; line-height: 1.3; }
+.share__dept { font-size: 13px; font-weight: 700; }
+.share-grid b { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+.share-grid b i { font-style: normal; font-size: .55em; margin-left: 1px; }
+.share-grid small { font-size: 12px; color: var(--sub); }
+@media (max-width: 600px) { .share-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
