@@ -6,7 +6,14 @@
 name: daily
 on:
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: 何回目か（失敗したら別の実行機で自動でやり直す・3回まで）
+        default: "1"
 concurrency: daily
+permissions:
+  contents: read
+  actions: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -55,3 +62,11 @@ jobs:
       - name: IndexNow（失敗しても止めない）
         continue-on-error: true
         run: node scripts/indexnow.mjs
+      - name: 失敗したら別の実行機でやり直す（3回まで。mixhost が実行機の IP によってつながらないことがある）
+        if: failure() && inputs.attempt != '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT: ${{ inputs.attempt == '2' && '3' || '2' }}
+        run: |
+          sleep 120
+          gh workflow run daily.yml --repo "${{ github.repository }}" --ref main -f attempt="$NEXT"
