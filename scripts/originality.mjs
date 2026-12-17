@@ -2,7 +2,7 @@
 //  ・自前の事実＝「番付の成績」の節（成績の箱・部門ごとの表・毎日の順位・比べた記録・グラフの注）と「価格の記録」の節に出る数字の種類
 //  ・近さ＝API の文字（作品名・女優名など）を除いた本文の 4文字の重なり（Jaccard）。抜き取り 3,000組
 //  下限（MIN_FACTS）未満のページ・近すぎる組（MAX_SIM 超）が1つでもあれば止める
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { htmlFiles, pathOf } from './lib/walk.mjs';
 
 const MIN_FACTS = Number(process.env.MIN_FACTS ?? 20);
@@ -30,6 +30,21 @@ for (const file of htmlFiles('dist').filter((f) => pathOf(f).startsWith('/v/')))
   for (let i = 0; i + 4 <= body.length; i += 1) grams.add(body.slice(i, i + 4));
   pages.push({ path: pathOf(file), facts: facts.size, grams });
 }
+// 12-17 Ray OK：自前の数字が INDEX_FACTS 種類未満の作品は検索に出さない（noindex に替える。sitemap.mjs はこの後に動く）。index_keep.json の作品は外さない
+const INDEX_FACTS = Number(process.env.INDEX_FACTS ?? 40);
+const keep = new Set(JSON.parse(readFileSync('src/index_keep.json', 'utf8')));
+const demoted = [];
+for (const file of htmlFiles('dist').filter((f) => pathOf(f).startsWith('/v/'))) {
+  const path = pathOf(file);
+  if (keep.has(path.slice(3)) || pages.find((p) => p.path === path).facts >= INDEX_FACTS) continue;
+  const html = readFileSync(file, 'utf8');
+  if (/<meta name="robots" content="noindex/.test(html)) continue;
+  const next = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, '<meta name="robots" content="noindex, follow">');
+  if (next === html) { console.error(`originality: noindex に替えられない ${path}`); process.exit(1); }
+  writeFileSync(file, next);
+  demoted.push(path);
+}
+console.log(`originality: 自前の数字が${INDEX_FACTS}未満で検索に出さない作品 ${demoted.length}`);
 const sorted = pages.map((p) => p.facts).sort((a, b) => a - b);
 const q = (r) => sorted[Math.floor((sorted.length - 1) * r)];
 let maxSim = 0, maxPair = '';
