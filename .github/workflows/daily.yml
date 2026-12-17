@@ -25,7 +25,7 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          scripts/retry.sh sh -c 'ssh-keyscan "$0" > /tmp/kh 2>/dev/null && [ -s /tmp/kh ]' "${{ secrets.DEPLOY_HOST }}"
+          scripts/retry.sh sh -c 'ssh-keyscan -T 20 "$0" > /tmp/kh && [ -s /tmp/kh ]' "${{ secrets.DEPLOY_HOST }}"
           cat /tmp/kh >> ~/.ssh/known_hosts
       - name: 今日の記録を待つ（AV大全の取得が終わるまで・最大90分）
         run: |
