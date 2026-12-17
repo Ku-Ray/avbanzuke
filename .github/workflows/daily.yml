@@ -25,7 +25,8 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+          scripts/retry.sh sh -c 'ssh-keyscan "$0" > /tmp/kh 2>/dev/null && [ -s /tmp/kh ]' "${{ secrets.DEPLOY_HOST }}"
+          cat /tmp/kh >> ~/.ssh/known_hosts
       - name: 今日の記録を待つ（AV大全の取得が終わるまで・最大90分）
         run: |
           TODAY=$(TZ=Asia/Tokyo date +%F)
@@ -37,16 +38,17 @@ jobs:
       - name: 記録を取得
         run: |
           mkdir -p data
-          rsync -az -e "ssh -i ~/.ssh/id_deploy" --include 'archive/***' --include 'prices.sqlite' --include 'identify.json' --include 'actresses.json' --include 'slugs.json' --exclude '*' "$REMOTE:avtaizen-data/" data/
-          rsync -az -e "ssh -i ~/.ssh/id_deploy" "$REMOTE:avbanzuke-data/" data/ || true
+          scripts/retry.sh rsync -az -e "ssh -i ~/.ssh/id_deploy" --include 'archive/***' --include 'prices.sqlite' --include 'identify.json' --include 'actresses.json' --include 'slugs.json' --exclude '*' "$REMOTE:avtaizen-data/" data/
+          # 台帳は取れなければ止める（空の台帳で作って保管すると、固定した週間番付を上書きする）
+          scripts/retry.sh rsync -az -e "ssh -i ~/.ssh/id_deploy" "$REMOTE:avbanzuke-data/" data/
           rsync -az -e "ssh -i ~/.ssh/id_deploy" "$REMOTE:avtaizen-contact/remove.txt" data/identify_remove.txt || touch data/identify_remove.txt
           # 名前の削除の依頼があった作品（AV大全と同じ一覧。取れなければ止める＝消したはずの名前を出さない）
           curl -sf https://raw.githubusercontent.com/Ku-Ray/avtaizen/main/src/identify_block.json -o data/identify_block.json
       - run: npm run build
       - name: 番付の台帳を保管（週間番付は発表したら固定）
-        run: rsync -az -e "ssh -i ~/.ssh/id_deploy" data/banzuke "$REMOTE:avbanzuke-data/"
+        run: scripts/retry.sh rsync -az -e "ssh -i ~/.ssh/id_deploy" data/banzuke "$REMOTE:avbanzuke-data/"
       - name: 公開（Cloudflare Workers）
-        run: npx wrangler deploy
+        run: scripts/retry.sh npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
