@@ -2,7 +2,7 @@
 // 週間番付（発表済みの週だけ）。今週・先週・在位週数・最高位・NEW／再登場
 import Base from '../../../layouts/Base.astro';
 import RankTable, { type Row } from '../../../components/RankTable.astro';
-import { weeklyJoyu, joyuWeekPath, gradeLabel, hasActressPage, news, newsPath, md, DEPTS, DEPT_NAME, DEPT_NOTE, weekly, weeklyIds, workOf, jpDate, mdJp, weekLabel, weekPath, type Dept } from '../../../lib/model';
+import { actressProfiles, weeklyJoyu, joyuWeekPath, gradeLabel, hasActressPage, news, newsPath, md, DEPTS, DEPT_NAME, DEPT_NOTE, weekly, weeklyIds, workOf, jpDate, mdJp, weekLabel, weekPath, type Dept } from '../../../lib/model';
 
 export function getStaticPaths() {
   return weeklyIds.flatMap((week) => DEPTS.map((dept) => ({ params: { week, dept } })));
@@ -84,6 +84,7 @@ const fullDays = raw.filter((r) => r.days === week.days.length).length;
                   <td class={`rt-rank${row.rank <= 3 ? ' is-top' : ''}`}>{row.rank}</td>
                   <td class="jw-grade">{gradeLabel(row)}</td>
                   <td>
+                    {actressProfiles[row.id]?.image && <img src={actressProfiles[row.id].image} alt={row.name} width="44" height="44" loading="lazy" style="float:left;margin-right:8px;border-radius:4px" />}
                     <b>{hasActressPage.has(row.id) ? <a href={`/joyu/${row.id}`}>{row.name}</a> : row.name}</b>
                     <div class="muted" style="font-size:12px">{row.works}作品・{row.days}日・最高 {best?.hasPage ? <a href={`/v/${best.slug}`}>{best.code}</a> : best?.code} {row.best}位</div>
                   </td>

@@ -1,7 +1,7 @@
 # 投稿用の画像を作る（番付ニュース・女優の番付カード・女優番付の表）。文字と順位だけ・写真は使わない
 # 元＝.cache/cards.json（scripts/prepare.mjs の 7）→ 出力＝dist/cards/*.png と dist/cards/index.json（投稿の文・画像・リンク）
 # 使い方：python3 scripts/cards.py（Pillow が要る）。フォント＝assets/fonts（Noto Serif JP・SIL OFL）
-import json, os, sys
+import io, json, os, sys, urllib.request
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,6 +27,36 @@ def fit(d, text, size, max_w, weight=900, floor=24):
     while size > floor and d.textlength(text, font=F(size, weight)) > max_w:
         size -= 2
     return F(size, weight), size
+
+
+PHOTO = os.environ.get('CARDS_PHOTO', '1') != '0'  # 女優の写真を入れる（0 で文字だけ）
+CACHE = os.path.join(ROOT, '.cache/act')
+
+
+def photo(url, size):
+    # 女優の写真（FANZA の女優情報の画像・125px）。切り抜き・色の加工はせず、枠を付けて置くだけ。取れなければ None（文字だけの形にする）
+    if not PHOTO or not url or not url.startswith('https://pics.dmm.co.jp/'):
+        return None
+    path = os.path.join(CACHE, url.rsplit('/', 1)[-1])
+    try:
+        if not os.path.exists(path):
+            os.makedirs(CACHE, exist_ok=True)
+            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+            data = urllib.request.urlopen(req, timeout=20).read()
+            Image.open(io.BytesIO(data)).verify()
+            open(path, 'wb').write(data)
+        im = Image.open(path).convert('RGB')
+        if im.size[0] < 100 or 'noimage' in url or 'now_printing' in url:
+            return None
+        return im.resize((size, size), Image.LANCZOS)
+    except Exception:
+        return None
+
+
+def paste(im, d, ph, x, y):
+    s = ph.size[0]
+    im.paste(ph, (int(x), int(y)))
+    d.rectangle([x - 4, y - 4, x + s + 3, y + s + 3], outline=INK, width=4)
 
 
 def base():
@@ -69,8 +99,14 @@ def joyu(it):
     im, d = base()
     center(d, 58, it['head'], F(30, 600), SUB, cx=W / 2 - 60)
     center(d, 120, it['grade'], F(64), RED)
-    f, size = fit(d, it['name'], 170, W - 200)
-    center(d, 215 + (170 - size) // 2, it['name'], f)
+    ph = photo(it.get('image'), 220)
+    if ph:
+        paste(im, d, ph, 110, 208)
+        f, size = fit(d, it['name'], 150, 720)
+        center(d, 225 + (150 - size) // 2, it['name'], f, cx=745)
+    else:
+        f, size = fit(d, it['name'], 170, W - 200)
+        center(d, 215 + (170 - size) // 2, it['name'], f)
     d.line([140, 440, W - 140, 440], fill=INK, width=2)
     center(d, 462, it['main'], F(56))
     f, size = fit(d, it['sub'], 30, W - 160, 600)
@@ -101,8 +137,11 @@ def table(it):
         for r, cx in ((east, 330), (west, W - 330)):
             if not r:
                 continue
-            f, size = fit(d, r['name'], name_size, 400)
+            f, size = fit(d, r['name'], name_size, 330)
             center(d, y - 8 + (name_size - size) / 2, r['name'], f, cx=cx)
+            ph = photo(r.get('image'), 70)
+            if ph:
+                paste(im, d, ph, 130 if cx < W / 2 else W - 200, y + 3)
             center(d, y + name_size * 1.18, f"{r['rank']}位・{r['points']:,}点", F(20, 600), SUB, cx=cx)
         if i < len(lines) - 1:
             d.line([110, y + step - 5, W - 110, y + step - 5], fill=(205, 196, 176), width=1)

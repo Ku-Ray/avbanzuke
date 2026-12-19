@@ -489,6 +489,9 @@ const actressFacts = {};
   });
   const joyuIds = Object.keys(weeklyJoyu).sort();
   const jid = joyuIds.at(-1);
+  // 女優の写真（FANZA の女優情報の画像・サイトの女優ページと同じもの）。画像に入れるかは cards.py の CARDS_PHOTO で切り替える
+  const profiles = readJson(`${DATA}/actresses.json`, { actresses: {} }).actresses ?? {};
+  const photoOf = (id) => profiles[id]?.image ?? null;
   if (jid) {
     const chart = weeklyJoyu[jid];
     const range = `${md(chart.monday)}〜${md(chart.sunday)}`;
@@ -498,14 +501,14 @@ const actressFacts = {};
     const firstWeek = joyuIds.length === 1; // 記録の最初の週は全員が「初」なので印は「番付入り」
     const page = `${ORIGIN}/weekly/${jid}/sogo`;
     items.push({
-      type: 'table', file: `joyu/${jid}.png`, week: jid, head, rows: chart.rows.slice(0, 10).map((r) => ({ name: r.name, grade: r.grade.replace(/\d+枚目$/, ''), side: r.side, rank: r.rank, points: r.points })),
+      type: 'table', file: `joyu/${jid}.png`, week: jid, head, rows: chart.rows.slice(0, 10).map((r) => ({ name: r.name, image: photoOf(r.id), grade: r.grade.replace(/\d+枚目$/, ''), side: r.side, rank: r.rank, points: r.points })),
       text: `女優番付 ${range} の週\n\n${chart.rows.slice(0, 4).map((r) => `${r.side}${r.grade} ${r.name}`).join('\n')}\n\n5位からは画像に。100位までと決め方はこちら（AV番付調べ）\n${page}#joyu`, link: `${page}#joyu`, withLink: true,
     });
     for (const r of chart.rows) {
       const stamp = r.note === '横綱昇進' || r.note === '大関昇進' ? r.note : firstWeek ? '番付入り' : r.isNew ? '初の番付' : r.reentry ? '返り咲き' : r.rank < (priorBest.get(r.id) ?? 999) ? '自己最高' : '番付入り';
       const link = `${page}#joyu-${r.id}`;
       items.push({
-        type: 'joyu', file: `joyu/${jid}-${r.id}.png`, week: jid, id: r.id, head, name: r.name, grade: `${r.side} ${r.grade}${r.kadoban ? '（カド番）' : ''}`, stamp, good: stamp !== '番付入り',
+        type: 'joyu', file: `joyu/${jid}-${r.id}.png`, week: jid, id: r.id, head, name: r.name, image: photoOf(r.id), grade: `${r.side} ${r.grade}${r.kadoban ? '（カド番）' : ''}`, stamp, good: stamp !== '番付入り',
         main: `週間 ${r.rank}位　${num(r.points)}点`, sub: `総合100位以内に ${r.works}作品・最高${r.best}位・${chart.days.length}日のうち${r.days}日 番付入り`,
         text: `${r.name}さん ${r.side}${r.grade}${stamp !== '番付入り' ? `（${stamp}）` : ''}\n週間${r.rank}位・${num(r.points)}点\n\n女優番付 ${range} の週・AV番付調べ`, link,
       });
