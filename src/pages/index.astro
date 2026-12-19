@@ -4,7 +4,7 @@ import Base from '../layouts/Base.astro';
 import { commonSaleOf } from '../lib/badges';
 import RankTable, { type Row } from '../components/RankTable.astro';
 import TopCards from '../components/TopCards.astro';
-import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, posterImg, castText, actressBanzuke, actressMove, actressProfiles, hasActressPage, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
+import { news, newsPath, weeklyJoyu, joyuWeekPath, gradeLabel, md, DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, daily, latestDay, prevDay, rankDays, totals, works, weekly, weeklyIds, currentWeek, thisWeekRelease, workOf, moveOf, stats, mdJp, jpDate, weekday, posterImg, castText, actressBanzuke, actressMove, actressProfiles, hasActressPage, weekLabel, weekPath, addDays, type Dept } from '../lib/model';
 
 const rowsOf = (dept: Dept, n: number): Row[] =>
   daily[latestDay][dept].slice(0, n).map((cid, i) => ({
@@ -14,6 +14,9 @@ const rowsOf = (dept: Dept, n: number): Row[] =>
     stats: [{ label: '最高位', value: `${stats[cid]?.depts[dept]?.best?.rank ?? i + 1}位` }],
   }));
 const lastWeek = weeklyIds.length ? weekly[weeklyIds.at(-1)!] : undefined;
+// 番付ニュース（12-19）：直近7日（記録した日）の見出し。押すと作品の記録のページの年表へ
+const newsDays = rankDays.slice(-7).reverse().map((day) => ({ day, items: news[day] ?? [] })).filter((x) => x.items.length);
+const lastJoyu = lastWeek ? weeklyJoyu[lastWeek.id] : undefined;
 const newCount = DEPTS.reduce((sum, dept) => sum + daily[latestDay][dept].filter((cid, i) => moveOf(cid, dept, i + 1).kind === 'new').length, 0);
 // 今日の動き（12-12 シート 11行目「順位の解説文」）：部門ごとの1位・いちばん上がった作品・初登場の数（記録から機械的に作る文）
 const shortTitle = (cid: string) => { const w = workOf(cid)!; return `${w.code}（${w.title.length > 24 ? w.title.slice(0, 24) + '…' : w.title}）`; };
@@ -56,12 +59,33 @@ const releaseRows: Row[] = thisWeekRelease.map((cid) => ({ rank: daily[latestDay
     <div class="announce">
       <b>週間番付（{weekLabel(lastWeek)}）を発表しました。</b> 総合1位は「{workOf(lastWeek.depts.sogo[0].cid)?.title}」。
       <a href={weekPath(lastWeek.id)}>週間番付を見る →</a>
+      {lastJoyu?.rows[0] && <>　女優番付の1位は{lastJoyu.rows[0].name}（{gradeLabel(lastJoyu.rows[0])}・{lastJoyu.rows[0].points.toLocaleString()}点）。<a href={joyuWeekPath(lastWeek.id)}>女優番付を見る →</a></>}
     </div>
   ) : (
     <div class="announce">
       <b>最初の週間番付は {mdJp(addDays(currentWeek.sunday, 1))}（月）に発表します。</b>
       {weekLabel(currentWeek)}の毎日の順位を点数にして足し上げます（<a href="/method">番付の決め方</a>）。いま{currentWeek.days.length}日分を集計中です。
     </div>
+  )}
+
+  {newsDays.length > 0 && (
+    <section class="section" id="news">
+      <h2>番付ニュース<small>総合番付の記録から・直近{newsDays.length}日</small></h2>
+      {[newsDays.slice(0, 1), newsDays.slice(1)].map((group, g) => {
+        if (!group.length) return null;
+        const table = (
+          <table class="dept-table nenpyo">
+            <tbody>
+              {group.flatMap(({ day, items }) => items.map((item, i) => (
+                <tr><td>{i === 0 ? `${md(day)}（${weekday(day)}）` : ''}</td><td><span class="nw-tag">{item.tag}</span>{newsPath(item) ? <a href={newsPath(item)}>{item.text}</a> : item.text}</td></tr>
+              )))}
+            </tbody>
+          </table>
+        );
+        return g === 0 ? table : <details class="nw-more"><summary>前の{group.length}日分の番付ニュースを見る</summary>{table}</details>;
+      })}
+      <p class="more">{lastWeek && <a href={`${weekPath(lastWeek.id)}#news`}>過去の週の出来事を見る →</a>}</p>
+    </section>
   )}
 
   <section class="section">

@@ -7,7 +7,7 @@ import { priceStats } from '../../lib/prices';
 import { badgesOf } from '../../lib/badges';
 import { saleEffectsOf } from '../../lib/saleRank';
 import SaleEffect from '../../components/SaleEffect.astro';
-import { isIndexable, works, stats, deptStats, headline, hasActressPage, DEPT_NAME, DEPTH, latestDay, rankDays, totals, weekly, jpDate, mdJp, md, yen, isUpcoming, today, largeImage, coverImg, posterImg, sampleImg, weekPath, weekLabel, q, type Work } from '../../lib/model';
+import { eventsOf, eventText, eventAnchor, isIndexable, works, stats, deptStats, headline, hasActressPage, DEPT_NAME, DEPTH, latestDay, rankDays, totals, weekly, jpDate, mdJp, md, yen, isUpcoming, today, largeImage, coverImg, posterImg, sampleImg, weekPath, weekLabel, q, type Work } from '../../lib/model';
 
 export function getStaticPaths() {
   return works.map((work) => ({ params: { slug: work.slug }, props: { work } }));
@@ -89,6 +89,14 @@ const title = `${work.code}${castShort ? ` ${castShort}` : ''}｜番付記録：
 const description = `${work.code}${q(work.title, 28)}の番付の成績。${DEPT_NAME[head.dept]}番付の初登場は${mdJp(head.stat.first!.day)}の${head.stat.first!.rank}位、最高${head.stat.best!.rank}位（${mdJp(head.stat.best!.day)}）。FANZA人気順の毎日の推移${price ? `と価格の記録（${mdJp(price.asOf)}は${yen(price.current)}${price.offPercent > 0 ? `・${price.offPercent}%OFF` : ''}）` : ''}${work.subscription ? '・見放題ch デラックス対象' : ''}。`;
 const castLabel = work.actresses.length ? '出演' : work.fanCast.length ? '出演（特定済）' : '出演';
 const samples = (work.samples ?? []).slice(0, 12);
+// 出来事の年表（12-19）：総合番付の記録から拾った出来事＋週間番付の成績。古い日が上・日ごとに1行（番付ニュースの着地先 #e-日付）
+const timeline = (() => {
+  const map = new Map<string, { text: string; href?: string }[]>();
+  const add = (day: string, item: { text: string; href?: string }) => map.set(day, [...(map.get(day) ?? []), item]);
+  for (const ev of eventsOf(work.cid)) add(ev.day, { text: eventText(ev) });
+  for (const wk of stat.depts.sogo?.weekly ?? []) add(weekly[wk.id].published, { text: `週間総合番付（${weekLabel(weekly[wk.id])}）で${wk.rank}位`, href: weekPath(wk.id) });
+  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+})();
 ---
 <Base {title} {description} image={largeImage(work)} crumbs={[{ name: `${DEPT_NAME[head.dept]} 番付`, path: `/banzuke/${head.dept}` }, { name: work.code }]} pageType="作品" abSample={abSample} noindex={!isIndexable(work.cid)}>
   <div class="work-head">
@@ -191,6 +199,21 @@ const samples = (work.samples ?? []).slice(0, 12);
 
 
     <SaleEffect effects={saleEffects} />
+
+    {timeline.length > 0 && (
+      <>
+        <h3 id="nenpyo">この作品の出来事<span class="muted" style="font-weight:400;font-size:13px">（総合番付の記録から・古い日が上）</span></h3>
+        <table class="dept-table nenpyo">
+          <thead><tr><th>日付</th><th>出来事</th></tr></thead>
+          <tbody>
+            {timeline.map(([day, items]) => (
+              <tr id={eventAnchor(day)}><td>{mdJp(day)}</td><td>{items.map((item, i) => <>{i > 0 && '／'}{item.href ? <a href={item.href}>{item.text}</a> : item.text}</>)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="note">総合番付（100位まで）の記録から機械的に拾っています。初の番付入り＝{jpDate(rankDays[0])}からの記録の中で初めて。出来事の決まりは<a href="/method">番付の決め方</a>に。</p>
+      </>
+    )}
 
     <div class={`score-pair${dayDepts.length <= 1 ? ' is-pair' : ''}`}>
     <div>

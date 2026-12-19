@@ -509,3 +509,14 @@ section .score-pair > div > h3:first-child { margin-top: 28px; }
 .share-grid b i { font-style: normal; font-size: .55em; margin-left: 1px; }
 .share-grid small { font-size: 12px; color: var(--sub); }
 @media (max-width: 600px) { .share-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 出来事の年表・番付ニュース・週間の女優番付（12-19） */
+.nenpyo td, .nenpyo th { text-align: left; white-space: normal; vertical-align: top; line-height: 1.6; }
+.nenpyo td:first-child, .nenpyo th:first-child { white-space: nowrap; width: 5.5em; color: var(--sub); }
+.nenpyo tr:target td { background: #fff6d6; }
+.nw-tag { display: inline-block; font-size: 11.5px; font-weight: 700; color: var(--red); border: 1px solid var(--red); border-radius: 4px; padding: 0 5px; margin-right: 6px; white-space: nowrap; }
+.joyu-week .jw-grade { white-space: nowrap; font-weight: 700; font-size: 13px; }
+.joyu-week tr:target td { background: #fff6d6; }
+.moves-list { margin: 0 0 12px; padding-left: 1.2em; font-size: 14px; }
+.nw-more { margin-top: 10px; }
+.nw-more summary { cursor: pointer; font-size: 14px; color: var(--sub); padding: 6px 0; }

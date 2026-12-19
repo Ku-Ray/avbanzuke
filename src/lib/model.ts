@@ -250,3 +250,34 @@ export const monthDone = (ym: string) => rankDays.some((d) => d.slice(0, 7) > ym
 // 12-15 部門会議（独自性）：記録が浅い月は毎日・週間の番付とほぼ同じ並びになる → 月が終わるか記録が MONTH_INDEX_DAYS 日分になるまで noindex
 export const MONTH_INDEX_DAYS = 20;
 export const monthIndexable = (ym: string) => monthDone(ym) || monthDays(ym).length >= MONTH_INDEX_DAYS;
+
+// ---------- 女優の週間番付（12-19）：prepare.mjs の 4b。発表した週は台帳に固定 ----------
+export interface JoyuRow { id: string; name: string; rank: number; points: number; days: number; best: number; bestCid: string; works: number; prev: number | null; weeks: number; top: number; isNew: boolean; reentry: boolean; grade: string; side: string; kadoban: boolean; note: string | null }
+export interface WeeklyJoyu { id: string; monday: string; sunday: string; days: string[]; published: string; people: number; rows: JoyuRow[]; titles: Record<string, { title: string; name: string; since: string; kadoban?: boolean }>; notes: Record<string, string> }
+export const weeklyJoyu: Record<string, WeeklyJoyu> = model.weeklyJoyu ?? {};
+export const joyuWeekPath = (id: string) => `/weekly/${id}/sogo#joyu`;
+export const gradeLabel = (row: JoyuRow) => `${row.side} ${row.grade}${row.kadoban ? '（カド番）' : ''}`;
+// 女優ごとの週間番付の成績（古い週から）
+export const joyuWeeksOf = (id: string) => weeklyIds.map((week) => ({ week, row: weeklyJoyu[week]?.rows.find((r) => r.id === id) })).filter((e): e is { week: string; row: JoyuRow } => Boolean(e.row));
+
+// ---------- 出来事（12-19）：prepare.mjs の 4c。総合番付の記録から拾った「いつ何が起きたか」 ----------
+export interface Ev { day: string; kind: 'top' | 'streak' | 'first' | 'best' | 'rise' | 'stay'; cid: string; rank: number; prev: number | null; was?: number; n?: number }
+export interface NewsItem extends Ev { tag: string; text: string }
+const allEvents: Record<string, Ev[]> = model.events ?? {};
+export const eventsOf = (cid: string): Ev[] => allEvents[cid] ?? [];
+export const news: Record<string, NewsItem[]> = model.news ?? {};
+export const EV_TAG: Record<Ev['kind'], string> = { top: '総合1位', streak: '連続1位', first: '初の番付入り', best: '自己最高位', rise: '急上昇', stay: '番付入り' };
+// 年表の1行（主語なし）
+export const eventText = (ev: Ev) => {
+  const n = (v: number) => v.toLocaleString('ja-JP');
+  if (ev.kind === 'top') return `総合1位に${ev.prev ? `（前の記録日は${n(ev.prev)}位）` : ''}`;
+  if (ev.kind === 'streak') return `${ev.n}日続けて総合1位`;
+  if (ev.kind === 'first') return `総合${ev.rank}位で初の番付入り`;
+  if (ev.kind === 'best') return `総合${ev.rank}位・自己最高位（それまでの最高は${ev.was}位）`;
+  if (ev.kind === 'rise') return `${n(ev.prev!)}位から総合${ev.rank}位へ`;
+  return `総合番付に入って${ev.n}日`;
+};
+export const eventAnchor = (day: string) => `e-${day}`;
+export const newsPath = (item: { cid: string; day: string }) => { const w = workOf(item.cid); return w?.hasPage ? `/v/${w.slug}#${eventAnchor(item.day)}` : undefined; };
+// 見出しにする強さ（女優のページの年表に載せる出来事）
+export const isBigEvent = (ev: Ev) => ev.kind === 'top' || ev.kind === 'streak' || (ev.kind === 'first' && ev.rank <= 30) || (ev.kind === 'best' && ev.rank <= 10);

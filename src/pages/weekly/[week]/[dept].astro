@@ -2,7 +2,7 @@
 // 週間番付（発表済みの週だけ）。今週・先週・在位週数・最高位・NEW／再登場
 import Base from '../../../layouts/Base.astro';
 import RankTable, { type Row } from '../../../components/RankTable.astro';
-import { DEPTS, DEPT_NAME, DEPT_NOTE, weekly, weeklyIds, workOf, jpDate, mdJp, weekLabel, weekPath, type Dept } from '../../../lib/model';
+import { weeklyJoyu, joyuWeekPath, gradeLabel, hasActressPage, news, newsPath, md, DEPTS, DEPT_NAME, DEPT_NOTE, weekly, weeklyIds, workOf, jpDate, mdJp, weekLabel, weekPath, type Dept } from '../../../lib/model';
 
 export function getStaticPaths() {
   return weeklyIds.flatMap((week) => DEPTS.map((dept) => ({ params: { week, dept } })));
@@ -28,6 +28,10 @@ const top = rows[0]?.work;
 const raw = week.depts[dept] ?? [];
 const newRows = raw.filter((r) => r.isNew);
 const riser = raw.filter((r) => r.prev && r.prev > r.rank).sort((a, b) => (b.prev! - b.rank) - (a.prev! - a.rank))[0];
+// 女優番付とこの週の出来事（12-19）：総合のページの中に置く（ほかの部門からはリンク）
+const joyu = weeklyJoyu[id];
+const weekNews = week.days.map((day) => ({ day, items: news[day] ?? [] })).filter((x) => x.items.length);
+const joyuNotes = joyu ? joyu.rows.filter((r) => r.note) : [];
 const fullDays = raw.filter((r) => r.days === week.days.length).length;
 ---
 <Base title={`AV 人気ランキング 週間（${DEPT_NAME[dept]}）｜${weekLabel(week)}の週間番付`} description={`${weekLabel(week)}の週間${DEPT_NAME[dept]}番付（${DEPT_NOTE[dept]}）。7日間のFANZA人気順を点数にして足し上げた100位まで。1位は${top?.code}。先週の順位・在位週数・最高位つき。`} crumbs={[{ name: '週間番付', path: '/weekly' }, { name: `${weekLabel(week)} ${DEPT_NAME[dept]}` }]} pageType="週間">
@@ -36,6 +40,7 @@ const fullDays = raw.filter((r) => r.days === week.days.length).length;
   <nav class="tabs" aria-label="部門">
     {DEPTS.map((d) => <a href={weekPath(id, d)} aria-current={d === dept ? 'page' : undefined}>{DEPT_NAME[d]}</a>)}
   </nav>
+  {joyu && <p class="more" style="text-align:left"><a href={joyuWeekPath(id)}>この週の女優番付（1位 {joyu.rows[0]?.name}）→</a>　<a href={`${weekPath(id)}#news`}>この週の出来事 →</a></p>}
   {raw.length > 0 && (
     <section class="section">
       <h2>この週の動き</h2>
@@ -51,6 +56,48 @@ const fullDays = raw.filter((r) => r.days === week.days.length).length;
     <h2>{weekLabel(week)}<small>{DEPT_NAME[dept]}・100位まで</small></h2>
     <RankTable rows={rows} moveLabel="先週" />
   </section>
+  {dept === 'sogo' && weekNews.length > 0 && (
+    <section class="section" id="news">
+      <h2>この週の出来事<small>総合番付の記録から・1日3本まで</small></h2>
+      <table class="dept-table nenpyo">
+        <tbody>
+          {weekNews.flatMap(({ day, items }) => items.map((item, i) => (
+            <tr><td>{i === 0 ? md(day) : ''}</td><td><span class="nw-tag">{item.tag}</span>{newsPath(item) ? <a href={newsPath(item)}>{item.text}</a> : item.text}</td></tr>
+          )))}
+        </tbody>
+      </table>
+    </section>
+  )}
+  {dept === 'sogo' && joyu && (
+    <section class="section" id="joyu">
+      <h2>女優番付｜{weekLabel(week)}<small>{joyu.rows.length}位まで・点数のあった女優は{joyu.people}人</small></h2>
+      <p class="lead">この週の総合番付（100位まで）に入った出演作の点数を、女優ごとに足した順位です。1位＝100点〜100位＝1点を記録した{week.days.length}日分。出演者が3人までの作品だけ数え、共演作は出演者みんなに同じ点。地位は、週の順位の順に関脇・小結・前頭（東が上）。大関は3週続けて10位以内で昇進します（<a href="/method#joyu">決め方</a>）。</p>
+      {joyuNotes.length > 0 && <ul class="moves-list">{joyuNotes.map((r) => <li><b>{r.note}</b>：{r.name}（{r.rank}位）</li>)}</ul>}
+      <div class="table-scroll">
+        <table class="rank-table joyu-week">
+          <thead><tr><th>順位</th><th>地位</th><th>女優</th><th>点数</th><th>先週</th><th>在位</th></tr></thead>
+          <tbody>
+            {joyu.rows.map((row) => {
+              const best = workOf(row.bestCid);
+              return (
+                <tr id={`joyu-${row.id}`}>
+                  <td class={`rt-rank${row.rank <= 3 ? ' is-top' : ''}`}>{row.rank}</td>
+                  <td class="jw-grade">{gradeLabel(row)}</td>
+                  <td>
+                    <b>{hasActressPage.has(row.id) ? <a href={`/joyu/${row.id}`}>{row.name}</a> : row.name}</b>
+                    <div class="muted" style="font-size:12px">{row.works}作品・{row.days}日・最高 {best?.hasPage ? <a href={`/v/${best.slug}`}>{best.code}</a> : best?.code} {row.best}位</div>
+                  </td>
+                  <td><b>{row.points.toLocaleString()}</b>点</td>
+                  <td>{row.isNew ? 'NEW' : row.reentry ? '再' : row.prev ? `${row.prev}位` : ''}</td>
+                  <td>{row.weeks}週</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
   <p class="note">
     {prevId && <a href={weekPath(prevId, dept)}>← 前の週（{weekLabel(weekly[prevId])}）</a>}
     {nextId && <> <a href={weekPath(nextId, dept)}>次の週（{weekLabel(weekly[nextId])}）→</a></>}

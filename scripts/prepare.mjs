@@ -5,11 +5,11 @@
 // 計算の方法は /method にそのまま書いている。ここを変えたら /method も変える
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { slugFor } from './lib/code.mjs';
+import { codeOf, slugFor } from './lib/code.mjs';
 
 const DATA = process.env.AV_DATA ?? 'data';
 const STORE = `${DATA}/banzuke`;
-for (const dir of [STORE, `${STORE}/days`, `${STORE}/weekly`, '.cache']) mkdirSync(dir, { recursive: true });
+for (const dir of [STORE, `${STORE}/days`, `${STORE}/weekly`, `${STORE}/weekly-joyu`, `${STORE}/news`, '.cache']) mkdirSync(dir, { recursive: true });
 const readJson = (file, fallback) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback);
 
 export const DEPTS = ['sogo', 'yoyaku', 'shinsaku', 'kikaku', 'vr'];
@@ -176,6 +176,166 @@ for (const week of sortedWeeks) {
   weekly[week.id] = chart;
 }
 const weeklyIds = Object.keys(weekly).sort();
+// ---------- 4b. 女優の週間番付（12-19）----------
+// その週に記録した日ごとの総合番付（100位まで）の出演作（FANZA に記載の出演者が JOYU_CAST_MAX 人まで）の点数（101−順位）を女優ごとに足す。
+// 発表した週は data/banzuke/weekly-joyu/ に固定（後から変えない）。地位：横綱・大関は複数の週の成績で決め、残りを週の順位の順に 関脇2・小結2・前頭。
+//  大関＝OZEKI_WEEKS 週続けて OZEKI_TOP 位以内で昇進。OZEKI_TOP 位の外が1回で「カド番」、2回続くと陥落。横綱＝大関として2週続けて1位（陥落なし）
+// 名前を外す依頼があった女優は src/joyu_block.json（女優の id）に足す。/method に同じ内容を書いている
+const JOYU_CAST_MAX = 3;
+const JOYU_SIZE = 100;
+const OZEKI_TOP = 10;
+const OZEKI_WEEKS = 3;
+const joyuBlock = new Set(readJson('src/joyu_block.json', []).map(String));
+const weeklyJoyu = {};
+for (const id of weeklyIds) {
+  const file = `${STORE}/weekly-joyu/${id}.json`;
+  if (existsSync(file)) { weeklyJoyu[id] = readJson(file); continue; }
+  const week = weekly[id];
+  if (week.days.some((day) => !days[day])) continue; // 日の記録が手元に無い週は作れない
+  const score = new Map();
+  for (const day of week.days) {
+    days[day].depts.sogo.slice(0, POINT_DEPTH).forEach((cid, index) => {
+      const cast = meta[cid]?.actresses ?? [];
+      if (!cast.length || cast.length > JOYU_CAST_MAX) return;
+      for (const a of cast) {
+        const key = String(a.id);
+        if (joyuBlock.has(key)) continue;
+        const e = score.get(key) ?? { id: key, name: a.name, points: 0, daySet: new Set(), best: 999, bestCid: cid, works: new Set() };
+        e.points += POINT_DEPTH - index;
+        e.daySet.add(day);
+        if (index + 1 < e.best) { e.best = index + 1; e.bestCid = cid; }
+        e.works.add(cid);
+        score.set(key, e);
+      }
+    });
+  }
+  const all = [...score.values()].sort((a, b) => b.points - a.points || a.best - b.best || b.daySet.size - a.daySet.size || a.id.localeCompare(b.id));
+  const rankOf = new Map(all.map((e, index) => [e.id, index + 1]));
+  const prevIds = Object.keys(weeklyJoyu).filter((x) => x < id).sort();
+  const prev = prevIds.length ? weeklyJoyu[prevIds.at(-1)] : undefined;
+  const prevRank = new Map((prev?.rows ?? []).map((row) => [row.id, row.rank]));
+  const everIn = new Map();
+  for (const x of prevIds) for (const row of weeklyJoyu[x].rows) {
+    const e = everIn.get(row.id) ?? { weeks: 0, best: 999 };
+    e.weeks += 1; e.best = Math.min(e.best, row.rank);
+    everIn.set(row.id, e);
+  }
+  // 称号（横綱・大関）：前の週の状態から進める
+  const titles = {};
+  const notes = {}; // id → この週の知らせ（昇進・カド番・陥落）
+  for (const [aid, st] of Object.entries(prev?.titles ?? {})) {
+    const r = rankOf.get(aid);
+    if (st.title === 'yokozuna') { titles[aid] = st; continue; }
+    if (r === 1 && prev.rows[0]?.id === aid && st.since < prev.id) { titles[aid] = { title: 'yokozuna', name: st.name, since: id }; notes[aid] = '横綱昇進'; }
+    else if (r && r <= OZEKI_TOP) titles[aid] = { ...st, kadoban: false };
+    else if (!st.kadoban) { titles[aid] = { ...st, kadoban: true }; notes[aid] = 'カド番'; }
+    else notes[aid] = '大関から陥落';
+  }
+  const lastIds = prevIds.slice(-(OZEKI_WEEKS - 1));
+  if (lastIds.length === OZEKI_WEEKS - 1) {
+    for (const e of all.slice(0, OZEKI_TOP)) {
+      if (titles[e.id] || notes[e.id]) continue;
+      if (lastIds.every((x) => weeklyJoyu[x].rows.some((row) => row.id === e.id && row.rank <= OZEKI_TOP))) { titles[e.id] = { title: 'ozeki', name: e.name, since: id, kadoban: false }; notes[e.id] = '大関昇進'; }
+    }
+  }
+  const sideCount = {};
+  let plain = 0;
+  const rows = all.slice(0, JOYU_SIZE).map((e, index) => {
+    const before = everIn.get(e.id);
+    const t = titles[e.id]?.title;
+    let grade;
+    if (t) grade = t === 'yokozuna' ? '横綱' : '大関';
+    else { grade = plain < 2 ? '関脇' : plain < 4 ? '小結' : `前頭${Math.floor((plain - 4) / 2) + 1}枚目`; plain += 1; }
+    const key = grade.startsWith('前頭') ? '前頭' : grade;
+    sideCount[key] = (sideCount[key] ?? 0) + 1;
+    return {
+      id: e.id, name: e.name, rank: index + 1, points: e.points, days: e.daySet.size, best: e.best, bestCid: e.bestCid, works: e.works.size,
+      prev: prevRank.get(e.id) ?? null, weeks: (before?.weeks ?? 0) + 1, top: Math.min(before?.best ?? 999, index + 1),
+      isNew: !before, reentry: Boolean(before) && !prevRank.has(e.id),
+      grade, side: sideCount[key] % 2 === 1 ? '東' : '西', kadoban: Boolean(titles[e.id]?.kadoban), note: notes[e.id] ?? null,
+    };
+  });
+  const chart = { id, monday: week.monday, sunday: week.sunday, days: week.days, published: week.published, people: all.length, rows, titles, notes };
+  writeFileSync(file, JSON.stringify(chart));
+  weeklyJoyu[id] = chart;
+}
+
+// ---------- 4c. 出来事（12-19）：総合番付（100位まで）の記録から、作品ごとの「いつ何が起きたか」を拾う ----------
+// kind：top＝総合1位になった／streak＝続けて1位（STREAK_MARKS 日）／first＝記録の中で初めて総合番付に入った／best＝自己最高位（BEST_TOP 位以内）／rise＝RISE_GAP 位以上あがって RISE_TOP 位以内／stay＝番付入りの日数の節目
+// ニュース（トップと週間番付に出す見出し）：強さの順（top・streak → first・best → rise → stay）に1日3本まで・同じ作品と同じ女優は1日1本。一度決めた日は data/banzuke/news/ に固定
+const STREAK_MARKS = [3, 5, 7, 10, 14, 21, 30, 50, 100];
+const STAY_MARKS = [7, 10, 14, 21, 30, 50, 100, 200, 365];
+const BEST_TOP = 30, NEWS_FIRST_TOP = 30, NEWS_BEST_TOP = 10, RISE_GAP = 30, RISE_TOP = 50, NEWS_MAX = 3;
+const STRENGTH = { top: 1, streak: 1, first: 2, best: 2, rise: 3, stay: 4 };
+const eventsByCid = {};
+const eventsByDay = {};
+{
+  const bestSoFar = new Map();
+  const inDays = new Map();
+  let top1 = null, run = 0;
+  rankDays.forEach((day, n) => {
+    const list = days[day].depts.sogo.slice(0, DEPTH.sogo);
+    const dayEvents = [];
+    if (n > 0) {
+      const prevPos = days[rankDays[n - 1]].sogoPos;
+      list.forEach((cid, index) => {
+        const rank = index + 1;
+        const prev = prevPos[cid] ?? null;
+        const was = bestSoFar.get(cid);
+        const push = (kind, extra = {}) => dayEvents.push({ day, kind, cid, rank, prev, ...extra });
+        if (rank === 1 && cid !== top1) push('top');
+        if (rank === 1 && cid === top1 && STREAK_MARKS.includes(run + 1)) push('streak', { n: run + 1 });
+        if (was === undefined) { if (rank !== 1) push('first'); }
+        else if (rank < was && rank <= BEST_TOP && rank !== 1) push('best', { was });
+        if (was !== undefined && prev && prev - rank >= RISE_GAP && rank <= RISE_TOP && rank !== 1) push('rise');
+        if (STAY_MARKS.includes((inDays.get(cid) ?? 0) + 1)) push('stay', { n: (inDays.get(cid) ?? 0) + 1 });
+      });
+    }
+    run = list[0] === top1 ? run + 1 : 1;
+    top1 = list[0];
+    list.forEach((cid, index) => {
+      bestSoFar.set(cid, Math.min(bestSoFar.get(cid) ?? 999, index + 1));
+      inDays.set(cid, (inDays.get(cid) ?? 0) + 1);
+    });
+    eventsByDay[day] = dayEvents;
+    for (const ev of dayEvents) (eventsByCid[ev.cid] ??= []).push(ev);
+  });
+}
+const castNames = (cid) => { const cast = meta[cid]?.actresses ?? []; return cast.length && cast.length <= JOYU_CAST_MAX ? cast.filter((a) => !joyuBlock.has(String(a.id))).map((a) => a.name) : []; };
+const headlineOf = (ev) => {
+  const who = `${castNames(ev.cid).join('・')}${castNames(ev.cid).length ? ' ' : ''}${codeOf(ev.cid)}`;
+  const upcoming = (meta[ev.cid]?.date ?? '') > ev.day ? '（発売前）' : '';
+  if (ev.kind === 'top') return { tag: '総合1位', text: `${who} が総合1位に${ev.prev ? `（前の記録日は${ev.prev.toLocaleString('ja-JP')}位）` : ''}${upcoming}` };
+  if (ev.kind === 'streak') return { tag: '連続1位', text: `${who} が${ev.n}日続けて総合1位` };
+  if (ev.kind === 'first') return { tag: '初の番付入り', text: `${who} が総合${ev.rank}位で初の番付入り${upcoming}` };
+  if (ev.kind === 'best') return { tag: '自己最高位', text: `${who} が総合${ev.rank}位、自己最高位（これまでの最高は${ev.was}位）` };
+  if (ev.kind === 'rise') return { tag: '急上昇', text: `${who} が${ev.prev.toLocaleString('ja-JP')}位から総合${ev.rank}位へ` };
+  return { tag: '番付入り', text: `${who} が総合番付に${ev.n}日` };
+};
+const news = {};
+for (const day of rankDays.slice(1)) {
+  const file = `${STORE}/news/${day}.json`;
+  if (existsSync(file)) { news[day] = readJson(file); continue; }
+  const pool = eventsByDay[day]
+    .filter((ev) => (ev.kind !== 'first' || ev.rank <= NEWS_FIRST_TOP) && (ev.kind !== 'best' || ev.rank <= NEWS_BEST_TOP))
+    .sort((a, b) => STRENGTH[a.kind] - STRENGTH[b.kind] || a.rank - b.rank);
+  const picked = [];
+  const usedCid = new Set(), usedCast = new Set();
+  for (const ev of pool) {
+    if (picked.length >= NEWS_MAX) break;
+    if (picked.length >= 1 && STRENGTH[ev.kind] > 2) break; // 2本目からは強い出来事だけ
+    const cast = (meta[ev.cid]?.actresses ?? []).map((a) => String(a.id));
+    if (usedCid.has(ev.cid) || cast.some((a) => usedCast.has(a))) continue;
+    usedCid.add(ev.cid); cast.forEach((a) => usedCast.add(a));
+    picked.push({ ...ev, ...headlineOf(ev) });
+  }
+  // 自動の検査：見出しの順位が台帳の数字と合っているか（合わなければ止める）
+  for (const item of picked) if (days[day].sogoPos[item.cid] !== item.rank) throw new Error(`news ${day}: ${item.cid} の順位が台帳と合わない`);
+  // 今日の分は、週間と同じく日が変わってから固定する（朝の取得がやり直しになる日があるため）
+  if (day < latestDay || todayJst > day) writeFileSync(file, JSON.stringify(picked));
+  news[day] = picked;
+}
+
 // 今週（集計中）の点数：発表前の週の途中経過（トップに「今週の途中」として出すだけ・固定しない）
 const currentWeek = weekOf(latestDay);
 
@@ -301,10 +461,13 @@ const model = {
   works: Object.fromEntries(pageCids.map((cid) => [cid, meta[cid]])),
   stats,
   actressFacts,
-  // 今日と前日の部門別の番付（番付の深さまで）
-  daily: Object.fromEntries([rankDays.at(-1), rankDays.at(-2)].filter(Boolean).map((day) => [day, Object.fromEntries(DEPTS.map((dept) => [dept, deptRows(day, dept, DEPTH[dept])]))])),
+  // 記録した日ごとの部門別の番付（番付の深さまで）。月間番付がその月の全部の日を足すので、今日と前日だけでなく全部の日を渡す（12-19：2日分しか渡さず月間の点数が2日分になっていた）
+  daily: Object.fromEntries(rankDays.map((day) => [day, Object.fromEntries(DEPTS.map((dept) => [dept, deptRows(day, dept, DEPTH[dept])]))])),
   weekly,
   weeklyIds,
+  weeklyJoyu,
+  events: eventsByCid,
+  news,
   currentWeek: { ...currentWeek, days: rankDays.filter((day) => day >= currentWeek.monday && day <= currentWeek.sunday && day >= FIRST_WEEK_MONDAY) },
   // 今日の「今週発売」の候補（総合の300位以内から・今週の月〜日に発売）
   thisWeekRelease: days[rankDays.at(-1)].depts.sogo.filter((cid) => {
@@ -315,4 +478,5 @@ const model = {
 };
 writeFileSync('.cache/model.json', JSON.stringify(model));
 const counts = DEPTS.map((dept) => `${dept} ${pageCids.filter((cid) => stats[cid].depts[dept]?.first).length}`).join('・');
+console.log(`prepare: 女優の週間番付 ${Object.keys(weeklyJoyu).join(',') || 'まだ無し'}・出来事 ${Object.values(eventsByCid).reduce((sum, list) => sum + list.length, 0)}件・ニュース ${Object.keys(news).length}日分`);
 console.log(`prepare: 記録 ${rankDays[0]}〜${rankDays.at(-1)}（${rankDays.length}日・同じ並びで数えない日 ${skippedDays.join(',') || 'なし'}）・作品ページ ${pageCids.length}（${counts}）・週間 ${weeklyIds.join(',') || 'まだ無し'}`);
