@@ -40,7 +40,7 @@ const top = todayRows[0]?.work;
 ---
 <Base title={`FANZA見放題で見られる人気AVランキング｜今日の番付入り${todayRows.length}作品（${mdJp(latestDay)}）`} description={`FANZAの見放題（見放題ch デラックス）に入っている作品のうち、${jpDate(latestDay)}の番付に入った${todayRows.length}作品をFANZAの人気順で。${top ? `いちばん上は${top.code}。` : ''}これまでに番付入りした見放題の作品は${total}作品。`} crumbs={[{ name: '見放題で見られる番付入り' }]} pageType="見放題">
   <h1>FANZA見放題で見られる人気作品｜{jpDate(latestDay)}（{weekday(latestDay)}）の番付から</h1>
-  <p class="lead">今日の番付（総合・予約・新作・企画・素人・VR）に入った作品のうち、FANZA の<b>見放題ch デラックス</b>に入っている{todayRows.length}作品です。月額の見放題で見られるので、単品で買わずに済みます。見放題に入っているかどうかは FANZA の API の一覧（{subscriptionFetched ? `${jpDate(subscriptionFetched)}に取得・7日おきに更新` : '7日おきに更新'}）からで、配信の状況は FANZA のページで確かめてください。</p>
+  <p class="lead">今日の番付（総合・予約・新作・企画・素人・VR）に入った作品のうち、FANZA の<b>見放題ch デラックス</b>に入っている{todayRows.length}作品です。月額の見放題で見られるので、単品で買わずに済みます。見放題に入っているかどうかは FANZA の見放題の一覧（{subscriptionFetched ? `${jpDate(subscriptionFetched)}に確認・7日おきに確認し直します` : '7日おきに確認'}）からで、配信の状況は FANZA のページで確かめてください。</p>
   <section class="section">
     <h2>見放題の作品と単品の作品の成績<small>番付に入ったことのある{ranked.length}作品・自前の記録から</small></h2>
     <table class="cmp">

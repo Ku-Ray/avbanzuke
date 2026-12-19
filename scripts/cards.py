@@ -1,0 +1,128 @@
+# 投稿用の画像を作る（番付ニュース・女優の番付カード・女優番付の表）。文字と順位だけ・写真は使わない
+# 元＝.cache/cards.json（scripts/prepare.mjs の 7）→ 出力＝dist/cards/*.png と dist/cards/index.json（投稿の文・画像・リンク）
+# 使い方：python3 scripts/cards.py（Pillow が要る）。フォント＝assets/fonts（Noto Serif JP・SIL OFL）
+import json, os, sys
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONT = os.path.join(ROOT, 'assets/fonts/NotoSerifJP-wght.ttf')
+OUT = os.path.join(ROOT, 'dist/cards')
+W, H = 1200, 675
+BG, INK, RED, SUB = (246, 240, 225), (26, 22, 18), (178, 34, 24), (110, 98, 84)
+FOOT = 'AV番付調べ　avbanzuke.com'
+_fonts = {}
+
+
+def F(size, weight=900):
+    key = (size, weight)
+    if key not in _fonts:
+        f = ImageFont.truetype(FONT, size)
+        f.set_variation_by_axes([weight])
+        _fonts[key] = f
+    return _fonts[key]
+
+
+def fit(d, text, size, max_w, weight=900, floor=24):
+    # 幅に入るまで文字を小さくする
+    while size > floor and d.textlength(text, font=F(size, weight)) > max_w:
+        size -= 2
+    return F(size, weight), size
+
+
+def base():
+    im = Image.new('RGB', (W, H), BG)
+    d = ImageDraw.Draw(im)
+    d.rectangle([18, 18, W - 19, H - 19], outline=INK, width=6)
+    d.rectangle([32, 32, W - 33, H - 33], outline=INK, width=2)
+    return im, d
+
+
+def center(d, y, text, font, fill=INK, cx=W / 2):
+    d.text((cx - d.textlength(text, font=font) / 2, y), text, font=font, fill=fill)
+
+
+def seal(d, x, y, text):
+    d.rounded_rectangle([x, y, x + 150, y + 150], 12, outline=RED, width=6)
+    f = F(52)
+    for i, ch in enumerate(text[:4]):
+        d.text((x + 18 + (i % 2) * 60, y + 10 + (i // 2) * 64), ch, font=f, fill=RED)
+
+
+def news(it):
+    im, d = base()
+    d.rectangle([60, 60, 330, 128], fill=RED)
+    d.text((84, 66), '番付ニュース', font=F(38), fill=BG)
+    d.text((350, 72), it['head'], font=F(30, 600), fill=SUB)
+    f, size = fit(d, it['tag'], 110, W - 200)
+    center(d, 160, it['tag'], f, RED)
+    who = '　'.join(x for x in ['・'.join(it['names']), it['code']] if x)
+    f, size = fit(d, who, 92, W - 160)
+    center(d, 312 + (92 - size) // 2, who, f)
+    f, size = fit(d, it['line'], 64, W - 160)
+    center(d, 440 + (64 - size) // 2, it['line'], f)
+    d.line([140, 545, W - 140, 545], fill=INK, width=2)
+    center(d, 565, FOOT, F(28, 600), SUB)
+    return im
+
+
+def joyu(it):
+    im, d = base()
+    center(d, 58, it['head'], F(30, 600), SUB, cx=W / 2 - 60)
+    center(d, 120, it['grade'], F(64), RED)
+    f, size = fit(d, it['name'], 170, W - 200)
+    center(d, 215 + (170 - size) // 2, it['name'], f)
+    d.line([140, 440, W - 140, 440], fill=INK, width=2)
+    center(d, 462, it['main'], F(56))
+    f, size = fit(d, it['sub'], 30, W - 160, 600)
+    center(d, 545, it['sub'], f, SUB)
+    center(d, 600, FOOT, F(26, 600), SUB)
+    seal(d, W - 215, 60, it['stamp'])
+    return im
+
+
+def table(it):
+    # 上位10人を地位ごとに 東（左）・西（右）で並べる
+    im, d = base()
+    center(d, 52, it['head'], F(34), INK)
+    d.line([80, 112, W - 80, 112], fill=INK, width=2)
+    center(d, 122, '東', F(30), RED, cx=330)
+    center(d, 122, '西', F(30), RED, cx=W - 330)
+    lines = []  # [地位, 東, 西]
+    for r in it['rows']:
+        if r['side'] == '東' or not lines or lines[-1][0] != r['grade'] or lines[-1][2]:
+            lines.append([r['grade'], None, None])
+        lines[-1][1 if r['side'] == '東' else 2] = r
+    top, bottom = 166, 601
+    step = min(87, (bottom - top) / max(1, len(lines)))
+    for i, (grade, east, west) in enumerate(lines):
+        y = top + i * step
+        name_size = int(step * 0.5)
+        center(d, y + 8, grade, F(30), RED)
+        for r, cx in ((east, 330), (west, W - 330)):
+            if not r:
+                continue
+            f, size = fit(d, r['name'], name_size, 400)
+            center(d, y - 8 + (name_size - size) / 2, r['name'], f, cx=cx)
+            center(d, y + name_size * 1.18, f"{r['rank']}位・{r['points']:,}点", F(20, 600), SUB, cx=cx)
+        if i < len(lines) - 1:
+            d.line([110, y + step - 5, W - 110, y + step - 5], fill=(205, 196, 176), width=1)
+    center(d, 606, '100位までの番付はサイトに　' + FOOT, F(24, 600), SUB)
+    return im
+
+
+def main():
+    src = os.path.join(ROOT, '.cache/cards.json')
+    items = json.load(open(src, encoding='utf-8'))
+    draw = {'news': news, 'joyu': joyu, 'table': table}
+    for it in items:
+        path = os.path.join(OUT, it['file'])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        draw[it['type']](it).save(path, optimize=True)
+    keep = ('type', 'file', 'day', 'order', 'week', 'id', 'name', 'stamp', 'good', 'text', 'link')
+    with open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8') as fp:
+        json.dump([{k: it[k] for k in keep if k in it} for it in items], fp, ensure_ascii=False)
+    print(f"cards: {len(items)}枚（ニュース {sum(i['type'] == 'news' for i in items)}・番付カード {sum(i['type'] == 'joyu' for i in items)}・番付表 {sum(i['type'] == 'table' for i in items)}）")
+
+
+if __name__ == '__main__':
+    sys.exit(main())

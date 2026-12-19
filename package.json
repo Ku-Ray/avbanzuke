@@ -5,6 +5,7 @@
   "scripts": {
     "prepare-data": "node scripts/prepare.mjs",
     "build": "node scripts/prepare.mjs && node scripts/lint-src.mjs && astro build && node scripts/check.mjs && node scripts/originality.mjs && node scripts/sitemap.mjs && node scripts/lint-dist.mjs",
+    "cards": "python3 scripts/cards.py",
     "preview": "wrangler dev",
     "deploy": "wrangler deploy"
   },

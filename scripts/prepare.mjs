@@ -444,6 +444,60 @@ const actressFacts = {};
   }
 }
 
+// ---------- 7. 投稿用の画像の元（scripts/cards.py が絵にする・文字と順位だけ） ----------
+// news＝直近7日の番付ニュース・joyu＝いちばん新しい発表済みの週の女優番付（番付表1枚＋1人1枚の番付カード）
+// 画像と投稿の文は dist/cards/ に出す（毎回作り直す・台帳ではない）。投稿のリンクはサイトだけ（広告リンクは付けない）
+{
+  const ORIGIN = 'https://avbanzuke.com';
+  const md = (day) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
+  const jp = (day) => `${Number(day.slice(0, 4))}年${Number(day.slice(5, 7))}月${Number(day.slice(8, 10))}日`;
+  const num = (n) => n.toLocaleString('ja-JP');
+  const lineOf = (ev) => {
+    if (ev.kind === 'top') return ev.prev ? `前の記録日 ${num(ev.prev)}位 → 総合 1位` : '総合 1位';
+    if (ev.kind === 'streak') return `${ev.n}日続けて 総合 1位`;
+    if (ev.kind === 'first') return `総合 ${ev.rank}位で初の番付入り`;
+    if (ev.kind === 'best') return `総合 ${ev.rank}位（これまでの最高 ${ev.was}位）`;
+    if (ev.kind === 'rise') return `${num(ev.prev)}位 → 総合 ${ev.rank}位`;
+    return `総合番付に ${ev.n}日`;
+  };
+  const items = [];
+  for (const day of Object.keys(news).sort().slice(-7)) {
+    news[day].forEach((ev, index) => {
+      const link = `${ORIGIN}${pageSlugs[ev.cid] ? `/v/${pageSlugs[ev.cid]}#e-${day}` : '/#news'}`;
+      items.push({
+        type: 'news', file: `news/${day}-${index + 1}.png`, day, order: index + 1, tag: ev.tag, names: castNames(ev.cid), code: codeOf(ev.cid), line: lineOf(ev),
+        head: `${jp(day)}　総合番付${(meta[ev.cid]?.date ?? '') > day ? '　発売前の作品' : ''}`,
+        text: `【番付ニュース】${ev.text}\n${md(day)}の総合番付（AV番付調べ）\n${link}`, link,
+      });
+    });
+  }
+  const joyuIds = Object.keys(weeklyJoyu).sort();
+  const jid = joyuIds.at(-1);
+  if (jid) {
+    const chart = weeklyJoyu[jid];
+    const range = `${md(chart.monday)}〜${md(chart.sunday)}`;
+    const head = `AV番付　女優番付　${range} の週`;
+    const priorBest = new Map();
+    for (const x of joyuIds.slice(0, -1)) for (const row of weeklyJoyu[x].rows) priorBest.set(row.id, Math.min(priorBest.get(row.id) ?? 999, row.rank));
+    const firstWeek = joyuIds.length === 1; // 記録の最初の週は全員が「初」なので印は「番付入り」
+    const page = `${ORIGIN}/weekly/${jid}/sogo`;
+    items.push({
+      type: 'table', file: `joyu/${jid}.png`, week: jid, head, rows: chart.rows.slice(0, 10).map((r) => ({ name: r.name, grade: r.grade.replace(/\d+枚目$/, ''), side: r.side, rank: r.rank, points: r.points })),
+      text: `【女優番付】${range} の週\n${chart.rows.slice(0, 4).map((r) => `${r.side}${r.grade} ${r.name}`).join('／')}\n100位までの番付はサイトに（AV番付調べ）\n${page}#joyu`, link: `${page}#joyu`,
+    });
+    for (const r of chart.rows) {
+      const stamp = r.note === '横綱昇進' || r.note === '大関昇進' ? r.note : firstWeek ? '番付入り' : r.isNew ? '初の番付' : r.reentry ? '返り咲き' : r.rank < (priorBest.get(r.id) ?? 999) ? '自己最高' : '番付入り';
+      const link = `${page}#joyu-${r.id}`;
+      items.push({
+        type: 'joyu', file: `joyu/${jid}-${r.id}.png`, week: jid, id: r.id, head, name: r.name, grade: `${r.side} ${r.grade}${r.kadoban ? '（カド番）' : ''}`, stamp, good: stamp !== '番付入り',
+        main: `週間 ${r.rank}位　${num(r.points)}点`, sub: `総合100位以内に ${r.works}作品・最高${r.best}位・${chart.days.length}日のうち${r.days}日 番付入り`,
+        text: `【女優番付】${r.name}さん ${r.side}${r.grade}（週間${r.rank}位・${num(r.points)}点）${stamp !== '番付入り' ? `｜${stamp}` : ''}\n${range} の週（AV番付調べ）\n${link}`, link,
+      });
+    }
+  }
+  writeFileSync('.cache/cards.json', JSON.stringify(items));
+}
+
 const model = {
   builtAt: new Date().toISOString(),
   today: todayJst,
