@@ -110,18 +110,50 @@ def table(it):
     return im
 
 
+def daily(it):
+    im, d = base()
+    d.rectangle([60, 56, 330, 120], fill=RED)
+    d.text((84, 60), '今日の番付', font=F(38), fill=BG)
+    d.text((350, 66), it['head'], font=F(30, 600), fill=SUB)
+    top, step = 138, 45.5
+    for i, r in enumerate(it['rows']):
+        y = top + i * step
+        d.text((120 - d.textlength(str(r['rank']), font=F(34)), y), str(r['rank']), font=F(34), fill=RED)
+        d.text((126, y + 8), '位', font=F(22, 600), fill=RED)
+        f, size = fit(d, r['who'], 34, 700)
+        d.text((180, y + (34 - size) / 2), r['who'], font=f, fill=INK)
+        mf = F(24, 700 if r['up'] else 500)
+        d.text((W - 80 - d.textlength(r['move'], font=mf), y + 8), r['move'], font=mf, fill=RED if r['up'] else SUB)
+        if i < len(it['rows']) - 1:
+            d.line([70, y + step - 1, W - 70, y + step - 1], fill=(205, 196, 176), width=1)
+    center(d, 606, FOOT, F(24, 600), SUB)
+    return im
+
+
+def og():
+    # X のリンクカード用（twitter:image）。文字だけ・全ページ共通。public/og.png に置く（作り直すときだけ：python3 scripts/cards.py og）
+    im, d = base()
+    center(d, 150, 'AV番付', F(190))
+    d.line([140, 420, W - 140, 420], fill=INK, width=2)
+    center(d, 445, '毎日の番付・女優番付・番付ニュース', F(48), RED)
+    center(d, 540, FOOT, F(30, 600), SUB)
+    im.save(os.path.join(ROOT, 'public/og.png'), optimize=True)
+
+
 def main():
+    if sys.argv[1:] == ['og']:
+        return og()
     src = os.path.join(ROOT, '.cache/cards.json')
     items = json.load(open(src, encoding='utf-8'))
-    draw = {'news': news, 'joyu': joyu, 'table': table}
+    draw = {'news': news, 'joyu': joyu, 'table': table, 'daily': daily}
     for it in items:
         path = os.path.join(OUT, it['file'])
         os.makedirs(os.path.dirname(path), exist_ok=True)
         draw[it['type']](it).save(path, optimize=True)
-    keep = ('type', 'file', 'day', 'order', 'week', 'id', 'name', 'stamp', 'good', 'text', 'link')
+    keep = ('type', 'file', 'day', 'order', 'week', 'id', 'name', 'stamp', 'good', 'text', 'link', 'withLink')
     with open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8') as fp:
         json.dump([{k: it[k] for k in keep if k in it} for it in items], fp, ensure_ascii=False)
-    print(f"cards: {len(items)}枚（ニュース {sum(i['type'] == 'news' for i in items)}・番付カード {sum(i['type'] == 'joyu' for i in items)}・番付表 {sum(i['type'] == 'table' for i in items)}）")
+    print(f"cards: {len(items)}枚（毎日 {sum(i['type'] == 'daily' for i in items)}・ニュース {sum(i['type'] == 'news' for i in items)}・番付カード {sum(i['type'] == 'joyu' for i in items)}・番付表 {sum(i['type'] == 'table' for i in items)}）")
 
 
 if __name__ == '__main__':

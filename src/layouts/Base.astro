@@ -60,6 +60,9 @@ const NAV = [
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.fullName} />
     {image && <meta property="og:image" content={image} />}
+    {/* X のリンクカードは文字だけの自作画像（作品の画像がカードに出ると、X の判定でその URL の投稿がおすすめに出なくなる） */}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://avbanzuke.com/og.png" />
     <meta name="referrer" content="no-referrer-when-downgrade" />
     <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
