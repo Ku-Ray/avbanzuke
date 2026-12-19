@@ -59,7 +59,12 @@ def paste(im, d, ph, x, y):
     d.rectangle([x - 4, y - 4, x + s + 3, y + s + 3], outline=INK, width=4)
 
 
-def base():
+def base(kind=None):
+    # assets/cards/bg_<型>.png（1200×675）があれば、それを下地にする（枠や柄を自作の画像に差し替えるとき）
+    bg = os.path.join(ROOT, f'assets/cards/bg_{kind}.png')
+    if kind and os.path.exists(bg):
+        im = Image.open(bg).convert('RGB').resize((W, H), Image.LANCZOS)
+        return im, ImageDraw.Draw(im)
     im = Image.new('RGB', (W, H), BG)
     d = ImageDraw.Draw(im)
     d.rectangle([18, 18, W - 19, H - 19], outline=INK, width=6)
@@ -79,24 +84,38 @@ def seal(d, x, y, text):
 
 
 def news(it):
-    im, d = base()
+    im, d = base('news')
     d.rectangle([60, 60, 330, 128], fill=RED)
     d.text((84, 66), '番付ニュース', font=F(38), fill=BG)
     d.text((350, 72), it['head'], font=F(30, 600), fill=SUB)
-    f, size = fit(d, it['tag'], 110, W - 200)
-    center(d, 160, it['tag'], f, RED)
+    # 出演者の写真（3人まで）を左に縦に並べ、文字は残りの幅の中央に
+    n = len(it.get('images') or [])
+    psize = {1: 230, 2: 170, 3: 118}.get(n, 0)
+    shots = [photo(u, psize) for u in (it.get('images') or [])[:3]] if psize else []
+    shots = [p for p in shots if p]
+    cx, width = W / 2, W - 160
+    if shots:
+        gap = 14
+        total = len(shots) * psize + (len(shots) - 1) * gap
+        y0 = 158 + (372 - total) / 2
+        for i, p in enumerate(shots):
+            paste(im, d, p, 90, y0 + i * (psize + gap))
+        left = 90 + psize + 36
+        cx, width = (left + W - 70) / 2, W - 70 - left
+    f, size = fit(d, it['tag'], 110, width)
+    center(d, 160 + (110 - size) // 2, it['tag'], f, RED, cx=cx)
     who = '　'.join(x for x in ['・'.join(it['names']), it['code']] if x)
-    f, size = fit(d, who, 92, W - 160)
-    center(d, 312 + (92 - size) // 2, who, f)
-    f, size = fit(d, it['line'], 64, W - 160)
-    center(d, 440 + (64 - size) // 2, it['line'], f)
+    f, size = fit(d, who, 92, width)
+    center(d, 312 + (92 - size) // 2, who, f, cx=cx)
+    f, size = fit(d, it['line'], 64, width)
+    center(d, 440 + (64 - size) // 2, it['line'], f, cx=cx)
     d.line([140, 545, W - 140, 545], fill=INK, width=2)
     center(d, 565, FOOT, F(28, 600), SUB)
     return im
 
 
 def joyu(it):
-    im, d = base()
+    im, d = base('joyu')
     center(d, 58, it['head'], F(30, 600), SUB, cx=W / 2 - 60)
     center(d, 120, it['grade'], F(64), RED)
     ph = photo(it.get('image'), 220)
@@ -118,7 +137,7 @@ def joyu(it):
 
 def table(it):
     # 上位10人を地位ごとに 東（左）・西（右）で並べる
-    im, d = base()
+    im, d = base('table')
     center(d, 52, it['head'], F(34), INK)
     d.line([80, 112, W - 80, 112], fill=INK, width=2)
     center(d, 122, '東', F(30), RED, cx=330)
@@ -150,7 +169,7 @@ def table(it):
 
 
 def daily(it):
-    im, d = base()
+    im, d = base('daily')
     d.rectangle([60, 56, 330, 120], fill=RED)
     d.text((84, 60), '今日の番付', font=F(38), fill=BG)
     d.text((350, 66), it['head'], font=F(30, 600), fill=SUB)
@@ -159,8 +178,11 @@ def daily(it):
         y = top + i * step
         d.text((120 - d.textlength(str(r['rank']), font=F(34)), y), str(r['rank']), font=F(34), fill=RED)
         d.text((126, y + 8), '位', font=F(22, 600), fill=RED)
-        f, size = fit(d, r['who'], 34, 700)
-        d.text((180, y + (34 - size) / 2), r['who'], font=f, fill=INK)
+        ph = photo(r.get('image'), 40)
+        if ph:
+            im.paste(ph, (180, int(y + 4)))
+        f, size = fit(d, r['who'], 34, 650)
+        d.text((236, y + (34 - size) / 2), r['who'], font=f, fill=INK)
         mf = F(24, 700 if r['up'] else 500)
         d.text((W - 80 - d.textlength(r['move'], font=mf), y + 8), r['move'], font=mf, fill=RED if r['up'] else SUB)
         if i < len(it['rows']) - 1:
@@ -192,6 +214,17 @@ def main():
     keep = ('type', 'file', 'day', 'order', 'week', 'id', 'name', 'stamp', 'good', 'text', 'link', 'withLink')
     with open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8') as fp:
         json.dump([{k: it[k] for k in keep if k in it} for it in items], fp, ensure_ascii=False)
+    # 見本の一覧（毎朝ここを開けば、その日に出す画像と文をまとめて見られる。検索には出さない）
+    order = {'daily': 0, 'news': 1, 'table': 2, 'joyu': 3}
+    latest = max((i['day'] for i in items if 'day' in i), default='')
+    show = [i for i in items if i.get('day', latest) == latest and i['type'] != 'joyu']
+    show += [i for i in items if i['type'] == 'joyu' and i.get('good')][:12]
+    show += [i for i in items if i['type'] == 'joyu' and not i.get('good')][:6]
+    show.sort(key=lambda i: order[i['type']])
+    esc = lambda t: t.replace('&', '&amp;').replace('<', '&lt;')
+    cells = ''.join(f'<figure><img src="/cards/{i["file"]}" loading="lazy" width="600" height="338"><figcaption><b>{i["type"]}</b><pre>{esc(i["text"])}</pre></figcaption></figure>' for i in show)
+    with open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8') as fp:
+        fp.write(f'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1"><title>投稿の見本 {latest}</title><style>body{{font-family:sans-serif;margin:16px;background:#eee}}figure{{display:inline-block;vertical-align:top;margin:0 12px 20px 0;width:600px;max-width:100%;background:#fff;padding:8px}}img{{width:100%;height:auto}}pre{{white-space:pre-wrap;font-size:13px;margin:6px 0 0}}</style><h1 style="font-size:18px">投稿の見本（{latest}）</h1>{cells}</html>')
     print(f"cards: {len(items)}枚（毎日 {sum(i['type'] == 'daily' for i in items)}・ニュース {sum(i['type'] == 'news' for i in items)}・番付カード {sum(i['type'] == 'joyu' for i in items)}・番付表 {sum(i['type'] == 'table' for i in items)}）")
 
 

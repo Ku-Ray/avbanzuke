@@ -462,12 +462,16 @@ const actressFacts = {};
     if (ev.kind === 'rise') return `${num(ev.prev)}位 → 総合 ${ev.rank}位`;
     return `総合番付に ${ev.n}日`;
   };
+  const profiles = readJson(`${DATA}/actresses.json`, { actresses: {} }).actresses ?? {};
+  const photoOf = (id) => profiles[id]?.image ?? null;
+  // 作品の出演者（3人まで）の写真。出演者名の無い作品（企画）は写真なし
+  const photosOf = (cid) => { const cast = meta[cid]?.actresses ?? []; return cast.length && cast.length <= JOYU_CAST_MAX ? cast.filter((a) => !joyuBlock.has(String(a.id))).map((a) => photoOf(String(a.id))).filter(Boolean) : []; };
   const items = [];
   for (const day of Object.keys(news).sort().slice(-7)) {
     news[day].forEach((ev, index) => {
       const link = `${ORIGIN}${pageSlugs[ev.cid] ? `/v/${pageSlugs[ev.cid]}#e-${day}` : '/#news'}`;
       items.push({
-        type: 'news', file: `news/${day}-${index + 1}.png`, day, order: index + 1, tag: ev.tag, names: castNames(ev.cid), code: codeOf(ev.cid), line: lineOf(ev),
+        type: 'news', file: `news/${day}-${index + 1}.png`, day, order: index + 1, tag: ev.tag, names: castNames(ev.cid), images: photosOf(ev.cid), code: codeOf(ev.cid), line: lineOf(ev),
         head: `${jp(day)}　総合番付${(meta[ev.cid]?.date ?? '') > day ? '　発売前の作品' : ''}`,
         text: `${ev.text}\n\n${md(day)}の総合番付・AV番付調べ`, link,
       });
@@ -479,7 +483,7 @@ const actressFacts = {};
     const prevPos = days[rankDays[n - 1]].sogoPos;
     const rows = days[day].depts.sogo.slice(0, 10).map((cid, index) => {
       const prev = prevPos[cid] ?? null;
-      return { rank: index + 1, who: [castNames(cid).join('・'), codeOf(cid)].filter(Boolean).join('　'), move: prev === null ? '初' : prev === index + 1 ? '変わらず' : `前回 ${num(prev)}位` , up: prev === null || prev > index + 1 };
+      return { rank: index + 1, image: photosOf(cid)[0] ?? null, who: [castNames(cid).join('・'), codeOf(cid)].filter(Boolean).join('　'), move: prev === null ? '初' : prev === index + 1 ? '変わらず' : `前回 ${num(prev)}位` , up: prev === null || prev > index + 1 };
     });
     const lead = news[day]?.[0]?.text;
     items.push({
@@ -490,8 +494,6 @@ const actressFacts = {};
   const joyuIds = Object.keys(weeklyJoyu).sort();
   const jid = joyuIds.at(-1);
   // 女優の写真（FANZA の女優情報の画像・サイトの女優ページと同じもの）。画像に入れるかは cards.py の CARDS_PHOTO で切り替える
-  const profiles = readJson(`${DATA}/actresses.json`, { actresses: {} }).actresses ?? {};
-  const photoOf = (id) => profiles[id]?.image ?? null;
   if (jid) {
     const chart = weeklyJoyu[jid];
     const range = `${md(chart.monday)}〜${md(chart.sunday)}`;
