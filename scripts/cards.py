@@ -85,9 +85,9 @@ def seal(d, x, y, text):
 
 def news(it):
     im, d = base('news')
-    d.rectangle([60, 60, 330, 128], fill=RED)
-    d.text((84, 66), '番付ニュース', font=F(38), fill=BG)
-    d.text((350, 72), it['head'], font=F(30, 600), fill=SUB)
+    d.rectangle([175, 62, 445, 130], fill=RED)
+    d.text((199, 68), '番付ニュース', font=F(38), fill=BG)
+    d.text((465, 74), it['head'], font=F(30, 600), fill=SUB)
     # 出演者の写真（3人まで）を左に縦に並べ、文字は残りの幅の中央に
     n = len(it.get('images') or [])
     psize = {1: 230, 2: 170, 3: 118}.get(n, 0)
@@ -109,37 +109,37 @@ def news(it):
     center(d, 312 + (92 - size) // 2, who, f, cx=cx)
     f, size = fit(d, it['line'], 64, width)
     center(d, 440 + (64 - size) // 2, it['line'], f, cx=cx)
-    d.line([140, 545, W - 140, 545], fill=INK, width=2)
+    d.line([210, 545, W - 210, 545], fill=INK, width=2)
     center(d, 565, FOOT, F(28, 600), SUB)
     return im
 
 
 def joyu(it):
     im, d = base('joyu')
-    center(d, 58, it['head'], F(30, 600), SUB, cx=W / 2 - 60)
-    center(d, 120, it['grade'], F(64), RED)
+    center(d, 62, it['head'], F(30, 600), SUB)
+    center(d, 118, it['grade'], F(64), RED)
     ph = photo(it.get('image'), 220)
+    left = 250
     if ph:
-        paste(im, d, ph, 110, 208)
-        f, size = fit(d, it['name'], 150, 720)
-        center(d, 225 + (150 - size) // 2, it['name'], f, cx=745)
-    else:
-        f, size = fit(d, it['name'], 170, W - 200)
-        center(d, 215 + (170 - size) // 2, it['name'], f)
-    d.line([140, 440, W - 140, 440], fill=INK, width=2)
+        paste(im, d, ph, 150, 208)
+        left = 400
+    right = W - 290  # 右は印の場所
+    f, size = fit(d, it['name'], 150, right - left)
+    center(d, 225 + (150 - size) // 2, it['name'], f, cx=(left + right) / 2)
+    seal(d, W - 260, 243, it['stamp'])
+    d.line([240, 440, W - 240, 440], fill=INK, width=2)
     center(d, 462, it['main'], F(56))
-    f, size = fit(d, it['sub'], 30, W - 160, 600)
+    f, size = fit(d, it['sub'], 30, W - 480, 600, floor=20)
     center(d, 545, it['sub'], f, SUB)
     center(d, 600, FOOT, F(26, 600), SUB)
-    seal(d, W - 215, 60, it['stamp'])
     return im
 
 
 def table(it):
     # 上位10人を地位ごとに 東（左）・西（右）で並べる
     im, d = base('table')
-    center(d, 52, it['head'], F(34), INK)
-    d.line([80, 112, W - 80, 112], fill=INK, width=2)
+    center(d, 58, it['head'], F(34), INK)
+    d.line([180, 114, W - 180, 114], fill=INK, width=2)
     center(d, 122, '東', F(30), RED, cx=330)
     center(d, 122, '西', F(30), RED, cx=W - 330)
     lines = []  # [地位, 東, 西]
@@ -170,9 +170,9 @@ def table(it):
 
 def daily(it):
     im, d = base('daily')
-    d.rectangle([60, 56, 330, 120], fill=RED)
-    d.text((84, 60), '今日の番付', font=F(38), fill=BG)
-    d.text((350, 66), it['head'], font=F(30, 600), fill=SUB)
+    d.rectangle([115, 56, 385, 120], fill=RED)
+    d.text((139, 60), '今日の番付', font=F(38), fill=BG)
+    d.text((405, 66), it['head'], font=F(30, 600), fill=SUB)
     top, step = 138, 45.5
     for i, r in enumerate(it['rows']):
         y = top + i * step
