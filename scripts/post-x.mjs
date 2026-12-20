@@ -12,7 +12,7 @@ const slot = process.argv[2];
 const keys = ['X_CLIENT_ID', 'X_CLIENT_SECRET', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'].map((k) => process.env[k] ?? '');
 const KV = '69e2014fe9e9494684f163a64507a49d'; // wrangler.jsonc の REQUESTS と同じ保管庫
 const dry = process.argv.includes('--dry') || keys.some((k) => !k);
-const START = '2026-12-21'; // 定時の投稿はこの日から。--force で無視
+const START = '2026-12-20'; // 定時の投稿はこの日から。--force で無視
 
 const jst = new Date(Date.now() + 9 * 3600 * 1000);
 const today = jst.toISOString().slice(0, 10);
