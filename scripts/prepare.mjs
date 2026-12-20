@@ -475,7 +475,7 @@ const actressFacts = {};
   };
   const postOf = (ev, day) => {
     const who = whoOf(ev.cid);
-    const body = ev.kind === 'top' ? [`【総合1位】${who}`, ev.prev ? `前の記録日の${num(ev.prev)}位から、一気に1位へ。` : '総合番付の1位に立ちました。']
+    const body = ev.kind === 'top' ? [`【総合1位】${who}`, !ev.prev ? '総合番付の1位に立ちました。' : ev.prev <= 10 ? `前の記録日の${ev.prev}位から、1位に上がりました。` : `前の記録日の${num(ev.prev)}位から、一気に1位へ。`]
       : ev.kind === 'streak' ? [`【${ev.n}日連続1位】${who}`, `総合番付の1位を${ev.n}日続けて守っています。`]
       : ev.kind === 'first' ? [`【初の番付入り】${who}`, `総合${ev.rank}位で初めて番付に入りました。${ev.prev ? `前の記録日は${num(ev.prev)}位。` : ''}`]
       : ev.kind === 'best' ? [`【自己最高位】${who}`, `総合${ev.rank}位。これまでの最高${ev.was}位を塗り替えました。`]
