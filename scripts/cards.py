@@ -499,7 +499,8 @@ def a_chart(d, it, bx0, by0, bx1, by1):
             d.text((px - 16 - lw, py + 8 if down else max(by0 + 38, py - 22)), t, (30, 900), fill=ARED)
         if len(pts) > 1:
             qx, qy, q = pts[-2]
-            if q['pos'] / max(1, p['pos']) >= 3:
+            # 前の記録の順位。最後の点と高さが近いときは、どちらの点の順位か分からなくなるので書かない（見出しにある）
+            if q['pos'] / max(1, p['pos']) >= 3 and qy - py >= 60:
                 t = f"{q['pos']:,}位"
                 ty = qy - 40 if qy - 40 > by0 + 40 else qy + 10
                 d.text((qx + 12 - d.tw(t, (21, 900)), ty), t, (21, 900), fill=BLACK)

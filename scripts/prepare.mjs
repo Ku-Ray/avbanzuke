@@ -632,6 +632,8 @@ const actressFacts = {};
 
     const xLedgerPath = `${DATA}/banzuke/x-posted.json`;
     const xLedger = readJson(xLedgerPath, {});
+    const xFixed = { '2026-12-20': { first: 'top', heroes: ['1099472'] } }; // 手で出した日（この日に実際に出したのは首位交代の1本だけ）
+    Object.assign(xLedger, xFixed);
     for (const day of rankDays.slice(-2)) {
       const n = rankDays.indexOf(day);
       if (n === 0) continue;
@@ -930,7 +932,9 @@ const actressFacts = {};
       }
       const lastFirst = xLedger[prevDay]?.first;
       if (picked.length > 1 && picked[0].angle === lastFirst && picked[1].angle !== lastFirst) [picked[0], picked[1]] = [picked[1], picked[0]];
-      xLedger[day] = { first: picked[0]?.angle ?? null, heroes: picked.slice(0, 2).map((x) => x.actress) };
+      // 週間の発表がある月曜は夕方がその1本になるので、出るのは1本目だけ
+      const weeklyDay = jid && diffDays(weeklyJoyu[jid].sunday, day) === 1;
+      if (!xFixed[day]) xLedger[day] = { first: picked[0]?.angle ?? null, heroes: picked.slice(0, weeklyDay ? 1 : 2).map((x) => x.actress) };
       picked.forEach((item, index) => {
         const order = index + 1;
         const { score, actress, ...rest } = item;
