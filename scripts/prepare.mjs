@@ -447,7 +447,7 @@ const actressFacts = {};
 // ---------- 7. 投稿用の画像の元（scripts/cards.py が絵にする・文字と順位だけ） ----------
 // news＝直近7日の番付ニュース・joyu＝いちばん新しい発表済みの週の女優番付（番付表1枚＋1人1枚の番付カード）
 // 画像と投稿の文は dist/cards/ に出す（毎回作り直す・台帳ではない）。広告リンクは付けない
-// 12-20 X の公開コードと実例の調査：本文にリンクを入れるのは週1回の女優番付の表だけ（withLink）。ほかは画像の中のサイト名とプロフィールのリンクに任せる。
+// リンク（withLink）：番付ニュース・女優番付の表・週間番付には付ける（12-20 Ray「ニュースなのでリンクが無いと何か分からない」）。今日の番付・番付カードは付けない（拡散の役）。
 //  「拡散して・リプして」とねだる文・作品の題名・メンションは入れない（決まりと理由はブリーフ）
 {
   const ORIGIN = 'https://avbanzuke.com';
@@ -494,7 +494,7 @@ const actressFacts = {};
       items.push({
         type: 'news', file: `news/${day}-${index + 1}.png`, day, order: index + 1, tag: ev.tag, names: castNames(ev.cid), images: photosOf(ev.cid), code: codeOf(ev.cid), line: lineOf(ev),
         head: `${jp(day)}　総合番付${(meta[ev.cid]?.date ?? '') > day ? '　発売前の作品' : ''}`,
-        text: postOf(ev, day), link,
+        text: `${postOf(ev, day)}\n${link}`, link, withLink: true,
       });
     });
   }
@@ -532,7 +532,7 @@ const actressFacts = {};
     const fresh = week.depts.sogo.slice(0, 10).filter((r) => r.isNew).length;
     items.push({
       type: 'weekly', file: `weekly/${wid}.png`, week: wid, label: '週間番付', head: `${range} の週　総合 上位10`, note: '100位まではサイトの週間番付に', rows,
-      text: `【週間番付】${range}の週\n\n${rows.slice(0, 3).map((r) => `${r.rank}位 ${r.who}（${num(r.points)}点）`).join('\n')}\n\n${fresh && fresh < rows.length ? `上位10のうち${fresh}作が初登場。` : ''}毎日の順位を点数にして1週間ぶん足した番付です。4位からは画像で。（AV番付調べ）`, link: `${ORIGIN}/weekly/${wid}/sogo`,
+      text: `【週間番付】${range}の週\n\n${rows.slice(0, 3).map((r) => `${r.rank}位 ${r.who}（${num(r.points)}点）`).join('\n')}\n\n${fresh && fresh < rows.length ? `上位10のうち${fresh}作が初登場。` : ''}毎日の順位を点数にして1週間ぶん足した番付です。100位まではこちら（AV番付調べ）\n${ORIGIN}/weekly/${wid}/sogo`, link: `${ORIGIN}/weekly/${wid}/sogo`, withLink: true,
     });
   }
   const joyuIds = Object.keys(weeklyJoyu).sort();
