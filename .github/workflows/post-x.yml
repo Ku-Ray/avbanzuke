@@ -1,0 +1,47 @@
+# X への定時の投稿（自作の画像1枚＋文・元の投稿だけ）。出すものは scripts/post-x.mjs が本番の /cards/index.json から選ぶ
+# Secrets：X_API_KEY / X_API_SECRET / X_ACCESS_TOKEN / X_ACCESS_SECRET（無いあいだは出す内容を表示するだけ）
+# 時刻（日本時間）：12:10 今日の番付（月曜は女優番付の表）／18:10 番付ニュース（月曜は今日の番付）／火〜金 21:00 番付カード
+# GitHub の定時は数分〜数十分おくれることがある
+name: post-x
+on:
+  schedule:
+    - cron: "10 3 * * *"
+    - cron: "10 9 * * *"
+    - cron: "0 12 * * 2-5"
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: noon / evening / night
+        default: noon
+      dry:
+        description: 投稿せずに内容だけ見る（yes / no）
+        default: "yes"
+concurrency: post-x
+permissions:
+  contents: read
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 投稿する
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
+          SLOT_IN: ${{ github.event.inputs.slot }}
+          DRY_IN: ${{ github.event.inputs.dry }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          case "$CRON" in
+            "10 3 * * *") SLOT=noon ;;
+            "10 9 * * *") SLOT=evening ;;
+            "0 12 * * 2-5") SLOT=night ;;
+            *) SLOT="${SLOT_IN:-noon}" ;;
+          esac
+          if [ "$DRY_IN" = "yes" ]; then node scripts/post-x.mjs "$SLOT" --dry; else node scripts/post-x.mjs "$SLOT"; fi
