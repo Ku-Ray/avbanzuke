@@ -201,7 +201,33 @@ def og():
     im.save(os.path.join(ROOT, 'public/og.png'), optimize=True)
 
 
+def profile():
+    # X のアイコン（400×400・丸く切られる）とヘッダー（1500×500）。文字だけ・写真は入れない。出力＝assets/x/（作り直すときだけ：python3 scripts/cards.py profile）
+    paper = Image.open(os.path.join(ROOT, 'assets/cards/bg_daily.png')).convert('RGB').crop((150, 120, 1050, 555))
+    out = os.path.join(ROOT, 'assets/x')
+    os.makedirs(out, exist_ok=True)
+    # アイコン：朱の地に白抜きの「番付」。丸の中に収まるよう中央に寄せる
+    im = Image.new('RGB', (800, 800), RED)
+    d = ImageDraw.Draw(im)
+    d.ellipse([40, 40, 760, 760], outline=BG, width=10)
+    center(d, 150, 'AV', F(150), BG, cx=400)
+    center(d, 320, '番付', F(260), BG, cx=400)
+    im.resize((400, 400), Image.LANCZOS).save(os.path.join(out, 'icon.png'), optimize=True)
+    # ヘッダー：和紙の地・上下に朱と黒の帯。左下はアイコンが重なるので文字は中央から右へ
+    im = paper.resize((1500, 725), Image.LANCZOS).crop((0, 110, 1500, 610))
+    d = ImageDraw.Draw(im)
+    for y0, y1, c in ((0, 26, INK), (30, 36, RED), (464, 470, RED), (474, 500, INK)):
+        d.rectangle([0, y0, 1500, y1], fill=c)
+    center(d, 85, 'AV番付', F(150), INK, cx=750)
+    d.line([430, 300, 1070, 300], fill=INK, width=3)
+    center(d, 318, '毎日の番付・女優番付・番付ニュース', F(46), RED, cx=750)
+    center(d, 392, 'FANZAの人気順を毎日記録　avbanzuke.com', F(30, 600), SUB, cx=750)
+    im.save(os.path.join(out, 'header.png'), optimize=True)
+
+
 def main():
+    if sys.argv[1:] == ['profile']:
+        return profile()
     if sys.argv[1:] == ['og']:
         return og()
     src = os.path.join(ROOT, '.cache/cards.json')
