@@ -410,12 +410,11 @@ THEMES = {
 }
 
 
-def article(it):
-    global ARED, PINK
-    ARED, PINK = THEMES.get(it.get('theme') or 'red', THEMES['red'])
-    _im = Image.new('RGB', (W * S, H * S), WHITE)
-    d = SD(ImageDraw.Draw(_im))
-    # 上：黒帯（赤い札・日付・見出し）＋赤い下線
+SOURCE = '出典：AV番付調べ（FANZAの人気順を毎日記録して独自に集計）／写真：FANZA　avbanzuke.com'
+
+
+def a_header(d, it):
+    # 上：黒帯（色つきの札・日付・見出し）＋色つきの下線
     d.rectangle([0, 0, W, 150], fill=BLACK)
     d.rectangle([0, 150, W, 158], fill=ARED)
     w = d.tw(it['label'], (24, 900)) + 30
@@ -426,46 +425,41 @@ def article(it):
     while size > 34 and sum(d.tw(t, (size, 900)) for t, _ in it['segs']) > W - 72:
         size -= 2
     parts(d, 36, 66 + (66 - size) * 0.6, it['segs'], size)
-    # 左：桃色の面に顔写真＋データの札
-    d.rectangle([0, 158, 396, H], fill=PINK)
-    person(_im, d, it['hero'].get('image'), 36, 180, 324, it['hero']['name'], 54, badge=it['hero'].get('badge'))
-    y = 524
+
+
+def a_rows(d, it, x, y, xmax, step=35):
+    # データの札（黒い見出し＋値）
     for k, v in it['rows'][:4]:
-        d.rectangle([36, y, 146, y + 28], fill=BLACK)
+        d.rectangle([x, y, x + 110, y + 28], fill=BLACK)
         f, s = afit(d, k, 17, 98, 800, floor=11)
-        d.text((44, y + 2 + (17 - s) * 0.7), k, f, fill=WHITE)
-        f, s = afit(d, v, 19, 396 - 156 - 10, 800, floor=12)
-        d.text((156, y + 1 + (19 - s) * 0.7), v, f, fill=BLACK)
-        y += 35
-    # 右：小見出し（数字にマーカー）＋赤い一言＋本文
-    x0, right = 424, W - 36
+        d.text((x + 8, y + 2 + (17 - s) * 0.7), k, f, fill=WHITE)
+        f, s = afit(d, v, 19, xmax - x - 120 - 10, 800, floor=12)
+        d.text((x + 120, y + 1 + (19 - s) * 0.7), v, f, fill=BLACK)
+        y += step
+
+
+def a_text(d, it, x0, right, y0=176, room=176):
+    # 小見出し（数字にマーカー）＋色つきの一言＋本文
     sub, kick = 46, it.get('kicker') or ''
     need = lambda z: sum(d.tw(t, (z, 900)) for t, _ in it['sub']) + (16 + d.tw(kick, (26, 900)) if kick else 0)
     while sub > 36 and need(sub) > right - x0:
         sub -= 2
     if need(sub) > right - x0:
         kick = ''
-    x = parts(d, x0, 176 + (46 - sub) * 0.5, it['sub'], sub)
+    x = parts(d, x0, y0 + (46 - sub) * 0.5, it['sub'], sub)
     if kick:
-        d.text((x + 16, 196), kick, (26, 900), fill=ARED)
+        d.text((x + 16, y0 + 20), kick, (26, 900), fill=ARED)
     bsize = 23
-    while bsize > 18 and len(wrap(d, it['body'], (bsize, 600), right - x0)) * bsize * 1.48 > 176:
+    while bsize > 18 and len(wrap(d, it['body'], (bsize, 600), right - x0)) * bsize * 1.48 > room:
         bsize -= 1
-    y = 248
+    y = y0 + 72
     for line in wrap(d, it['body'], (bsize, 600), right - x0):
         d.text((x0, y), line, (bsize, 600), fill=BLACK)
         y += bsize * 1.48
-    # 右下の左：上位3
-    d.rectangle([x0, 430, x0 + 300, 464], fill=BLACK)
-    f, s = afit(d, it['topLabel'], 20, 280, 900)
-    d.text((x0 + 12, 433), it['topLabel'], f, fill=YEL)
-    for i, r in enumerate(it['top3'][:3]):
-        me = r['name'] == it['hero']['name']
-        person(_im, d, r.get('image'), x0 + 6 + i * 100, 482, 88, r['name'], 22, badge=r['rank'], frame=ARED if me else WHITE)
-    f, s = afit(d, it['topNote'], 18, 300, 700)
-    d.text((x0, 596), it['topNote'], f, fill=GRAY)
-    # 右下の右：順位の推移（上ほど上位・対数の目盛り）
-    bx0, by0, bx1, by1 = x0 + 330, 430, right, 628
+
+
+def a_chart(d, it, bx0, by0, bx1, by1):
+    # 順位の推移（上ほど上位・対数の目盛り）
     d.rectangle([bx0, by0, bx1, by1], fill=PALE)
     tw_ = d.tw(it['chartTitle'], (20, 900)) + 24
     d.rectangle([bx0, by0, bx0 + max(190, tw_), by0 + 34], fill=BLACK)
@@ -505,7 +499,60 @@ def article(it):
                 d.text((qx + 12 - d.tw(t, (21, 900)), ty), t, (21, 900), fill=BLACK)
     else:
         d.text((bx0 + 24, by0 + 90), 'この期間は順位の記録なし', (18, 600), fill=GRAY)
-    d.text((x0, H - 22), '出典：AV番付調べ（FANZAの人気順を毎日記録して独自に集計）／写真：FANZA　avbanzuke.com', (11, 600), fill=(150, 150, 150))
+
+
+def article(it):
+    # 配置は3つ：photo-left（顔が左・下に上位3とグラフ）／photo-right（顔が右・グラフを横いっぱい）／lineup（5人を横に並べる）
+    global ARED, PINK
+    ARED, PINK = THEMES.get(it.get('theme') or 'red', THEMES['red'])
+    _im = Image.new('RGB', (W * S, H * S), WHITE)
+    d = SD(ImageDraw.Draw(_im))
+    a_header(d, it)
+    layout = it.get('layout') or 'photo-left'
+    if layout == 'lineup' and len(it.get('lineup') or []) < 4:
+        layout = 'photo-left'
+    hero = it['hero']
+    if layout == 'photo-right':
+        d.rectangle([W - 396, 158, W, H], fill=PINK)
+        person(_im, d, hero.get('image'), W - 360, 180, 324, hero['name'], 54, badge=hero.get('badge'))
+        a_rows(d, it, W - 360, 524, W - 36 + 10)
+        a_text(d, it, 36, W - 424)
+        a_chart(d, it, 36, 430, W - 424, 628)
+        d.text((36, H - 22), SOURCE, (11, 600), fill=(150, 150, 150))
+    elif layout == 'lineup':
+        # 左に主役（小さめ）とデータ、右に文、下に5人の並び
+        d.rectangle([0, 158, W, 404], fill=PINK)
+        person(_im, d, hero.get('image'), 36, 178, 208, hero['name'], 38, badge=hero.get('badge'))
+        a_text(d, it, 274, W - 36, y0=174, room=150)
+        d.rectangle([36, 420, W - 36, 454], fill=BLACK)
+        d.text((48, 423), it['topLabel'], (20, 900), fill=YEL)
+        note = it.get('topNote') or ''
+        d.text((W - 48 - d.tw(note, (16, 700)), 427), note, (16, 700), fill=(205, 205, 205))
+        people = it['lineup'][:5]
+        gap = (W - 72 - 5 * 150) / 4
+        for i, r in enumerate(people):
+            x = 36 + 6 + i * (150 + gap) if len(people) == 5 else 36 + 6 + i * ((W - 72) / len(people))
+            me = r['name'] == hero['name']
+            person(_im, d, r.get('image'), x, 474, 138, r['name'], 28, badge=r['rank'], frame=ARED if me else WHITE)
+            f, s = afit(d, r.get('stat') or '', 20, 150, 900, floor=12)
+            d.text((x + (138 - d.tw(r.get('stat') or '', f)) / 2, 618), r.get('stat') or '', f, fill=ARED if me else BLACK)
+        d.text((36, H - 20), SOURCE, (11, 600), fill=(150, 150, 150))
+    else:
+        d.rectangle([0, 158, 396, H], fill=PINK)
+        person(_im, d, hero.get('image'), 36, 180, 324, hero['name'], 54, badge=hero.get('badge'))
+        a_rows(d, it, 36, 524, 396)
+        x0, right = 424, W - 36
+        a_text(d, it, x0, right)
+        d.rectangle([x0, 430, x0 + 300, 464], fill=BLACK)
+        f, s = afit(d, it['topLabel'], 20, 280, 900)
+        d.text((x0 + 12, 433), it['topLabel'], f, fill=YEL)
+        for i, r in enumerate(it['top3'][:3]):
+            me = r['name'] == hero['name']
+            person(_im, d, r.get('image'), x0 + 6 + i * 100, 482, 88, r['name'], 22, badge=r['rank'], frame=ARED if me else WHITE)
+        f, s = afit(d, it['topNote'], 18, 300, 700)
+        d.text((x0, 596), it['topNote'], f, fill=GRAY)
+        a_chart(d, it, x0 + 330, 430, right, 628)
+        d.text((x0, H - 22), SOURCE, (11, 600), fill=(150, 150, 150))
     return _im
 
 
