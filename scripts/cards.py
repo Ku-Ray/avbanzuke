@@ -400,7 +400,19 @@ def wrap(d, text, font, width):
     return lines + [cur]
 
 
+THEMES = {
+    # 帯の下線・札・丸い順位・グラフの色, 左の面の色
+    'red': ((214, 30, 40), (255, 236, 238)),
+    'pink': ((236, 64, 140), (255, 234, 244)),
+    'blue': ((24, 104, 220), (232, 241, 255)),
+    'gold': ((196, 136, 0), (255, 245, 216)),
+    'purple': ((124, 70, 200), (242, 235, 255)),
+}
+
+
 def article(it):
+    global ARED, PINK
+    ARED, PINK = THEMES.get(it.get('theme') or 'red', THEMES['red'])
     _im = Image.new('RGB', (W * S, H * S), WHITE)
     d = SD(ImageDraw.Draw(_im))
     # 上：黒帯（赤い札・日付・見出し）＋赤い下線
