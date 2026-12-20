@@ -350,7 +350,12 @@ def person(im, d, url, x, y, size, name, label_h, badge=None, frame=WHITE):
     if ph:
         im.paste(ph, (int(x * S), int(y * S)))
     else:
-        d.rectangle([x, y, x + size, y + size], fill=(215, 215, 215))
+        # 写真が無い人（FANZA に写真が載る前の新人など）：色の面に名前の1文字目を大きく
+        d.rectangle([x, y, x + size, y + size], fill=PINK)
+        d.rectangle([x, y, x + size, y + size], outline=(215, 215, 215), width=1)
+        ini = name[:1]
+        isz = int(size * 0.46)
+        d.text((x + (size - d.tw(ini, (isz, 900))) / 2, y + (size - label_h) / 2 - isz * 0.72), ini, (isz, 900), fill=ARED)
     d.rectangle([x, y + size - label_h, x + size, y + size], fill=BLACK)
     f, s = afit(d, name, int(label_h * 0.66), size - 12, 900, floor=10)
     d.text((x + (size - d.tw(name, f)) / 2, y + size - label_h + (label_h - s * 1.45) / 2), name, f, fill=WHITE)
@@ -407,6 +412,7 @@ THEMES = {
     'blue': ((24, 104, 220), (232, 241, 255)),
     'gold': ((196, 136, 0), (255, 245, 216)),
     'purple': ((124, 70, 200), (242, 235, 255)),
+    'green': ((0, 150, 110), (228, 247, 239)),
 }
 
 

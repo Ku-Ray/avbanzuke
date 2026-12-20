@@ -850,14 +850,75 @@ const actressFacts = {};
           });
         }
       }
+      // ---- 記録・自己最高・発売前（12-20 設計 v1 の②） ----
+      {
+        const yest = before === '前の日' ? '前日' : '前回の記録';
+        const all = approx(total);
+        const odd = Number(day.slice(8, 10)) % 2 === 1;
+        // C1 連続1位（3・5・7・10日目と、その先は5日ごと）
+        for (const ev of eventsByDay[day].filter((e) => e.kind === 'streak' && e.rank === 1 && (e.n === 3 || e.n === 5 || e.n === 7 || (e.n >= 10 && e.n % 5 === 0)))) {
+          const hero = soloOf(ev.cid);
+          if (!hero) continue;
+          const from = rankDays[n - ev.n + 1] ?? rankDays[0];
+          const segs = [[`${hero.name}、`, 'w'], [`${ev.n}日連続で総合1位`, 'y']];
+          const lead = `${hero.name}の作品が、${mdJ(day)}の総合番付でも1位を守り、連続1位が${ev.n}日になった。`;
+          const facts = [`1位は${mdJ(from)}から続いている。`, `全${num(total)}作品の中の1位。`];
+          pool.push({
+            score: 200 + ev.n * 4, angle: 'streak', actress: hero.id, theme: 'gold', layout: odd ? 'photo-left' : 'photo-right', tag: '記録', segs,
+            sub: [['連続1位 ', 'k'], [`${ev.n}日`, 'm']], kicker: `${mdJ(from)}から`,
+            body: imageBody(lead, facts), rows: rowsOf(hero, ev.cid), hero: { name: hero.name, image: hero.image, badge: 1 },
+            chartTitle: '総合順位の推移', series: seriesOf(ev.cid, day),
+            text: postText('記録', segs.map((x) => x[0]).join(''), [`${hero.name}の作品\n${mdJ(day)}の総合番付で1位。${ev.n}日連続`, `1位は${mdJ(from)}から続いている。\nFANZAの${all}作品の中の1位。`], [], hero.name),
+          });
+        }
+        // E1 自己最高（作品の最高順位を更新して20位以内。初めての番付入りは別の型があるので外す）
+        for (const ev of eventsByDay[day].filter((e) => e.kind === 'best' && e.rank <= 20 && e.was && e.was - e.rank >= 3)) {
+          const hero = soloOf(ev.cid);
+          if (!hero) continue;
+          // 女優としての自己最高だけ出す（別の作品でもっと上に入ったことがある人は外す）
+          const past = (actressFacts[hero.id]?.daily ?? []).slice(0, n).map((x) => x?.best).filter(Boolean);
+          if (!past.length || ev.rank >= Math.min(...past)) continue;
+          const pastBest = Math.min(...past);
+          const segs = [[`${hero.name}、`, 'w'], ['出演作が自己最高の', 'w'], [`総合${ev.rank}位`, 'y']];
+          const lead = `${hero.name}の作品が、${mdJ(day)}の総合番付で${ev.rank}位に入り、出演作の最高順位を更新した。`;
+          const facts = [`これまでの出演作の最高は${pastBest}位。`, `AV番付が記録を始めた${mdJ(rankDays[0])}以降で、いちばん高い順位。`, `全${num(total)}作品の中の${ev.rank}位。`];
+          pool.push({
+            score: 150 - ev.rank * 2, angle: 'best', actress: hero.id, theme: 'green', layout: odd ? 'photo-right' : 'photo-left', tag: '自己最高', segs,
+            sub: [['最高 ', 'k'], [`${pastBest}位`, 'm'], [' → ', 'k'], [`${ev.rank}位`, 'm']], kicker: '出演作の最高を更新',
+            body: imageBody(lead, facts), rows: rowsOf(hero, ev.cid), hero: { name: hero.name, image: hero.image, badge: ev.rank },
+            chartTitle: '総合順位の推移', series: seriesOf(ev.cid, day),
+            text: postText('自己最高', segs.map((x) => x[0]).join(''), [`${hero.name}の作品\n${mdJ(day)}の総合番付で${ev.rank}位にランクイン`, `これまでの出演作の最高は${pastBest}位。\nAV番付が記録を始めた${mdJ(rankDays[0])}以降で、${hero.name}の出演作としていちばん高い順位。\nFANZAの${all}作品の中の${ev.rank}位。`], [], hero.name),
+          });
+        }
+        // B2 発売前なのに総合30位以内（デビュー作は新人の型があるので外す）。前の記録より上がった日だけ
+        days[day].depts.sogo.slice(0, 30).forEach((cid, index) => {
+          const rank = index + 1, date = (meta[cid]?.date ?? '').slice(0, 10), hero = soloOf(cid);
+          if (!hero || !/^\d{4}-\d{2}-\d{2}$/.test(date) || diffDays(date, day) >= 0 || isDebutWork(cid)) return;
+          const was = days[prevDay].sogoPos[cid] ?? null;
+          if (was && was <= rank) return;
+          const left = -diffDays(date, day);
+          const segs = [[`${hero.name}、`, 'w'], [`発売前の新作が総合${rank}位`, 'y']];
+          const move = was ? `${yest}の${num(was)}位から順位を上げた。` : `${yest}は100位の外だった。`;
+          const lead = `${hero.name}の新作（${mdJ(date)}発売）が、発売前の${mdJ(day)}、総合番付で${rank}位に入った。`;
+          const facts = [move, '発売前なので、予約だけでの順位。', `発売まであと${left}日。`];
+          pool.push({
+            score: 196 - rank * 2, angle: 'presale', actress: hero.id, theme: 'blue', layout: odd ? 'photo-left' : 'photo-right', tag: '話題', segs,
+            sub: was ? [[`${yest} `, 'k'], [`${num(was)}位`, 'm'], [' → ', 'k'], [`${rank}位`, 'm']] : [['総合 ', 'k'], [`${rank}位`, 'm']], kicker: `発売まであと${left}日`,
+            body: imageBody(lead, facts), rows: rowsOf(hero, cid), hero: { name: hero.name, image: hero.image, badge: rank },
+            chartTitle: '総合順位の推移', series: seriesOf(cid, day),
+            text: postText('話題', segs.map((x) => x[0]).join(''), [`${hero.name}の新作（${mdJ(date)}発売）\n発売前の${mdJ(day)}、総合番付で${rank}位にランクイン`, `${move}\nFANZAの${all}作品の中で、予約だけでの${rank}位。\n発売まであと${left}日。`], [], hero.name),
+          });
+        });
+      }
       // ---- 選ぶ：強い順。切り口ごとに1本ずつ → 足りなければ残りから（3本まで・投稿は上の2本） ----
       // 同じ人は7日あける（総合1位を取った日だけ例外）／2本目までに新人系を1本／同じ切り口を2日続けて1本目にしない。選んだ記録は台帳 x-posted.json に残す
       const isNew = (angle) => /^(rookie|debut)/.test(angle);
       const recent = new Set(Object.entries(xLedger).filter(([d]) => d < day && diffDays(d, day) <= 7).flatMap(([, v]) => v.heroes ?? []));
-      const cand = pool.filter((x) => !recent.has(x.actress) || x.angle === 'top').sort((a, b) => b.score - a.score);
+      const cand = pool.filter((x) => !recent.has(x.actress) || x.angle === 'top' || x.angle === 'streak').sort((a, b) => b.score - a.score);
+      console.log(`prepare: 記事型の候補 ${day} ${[...new Set(pool.map((x) => x.angle))].map((a) => `${a} ${pool.filter((x) => x.angle === a).length}`).join('・') || 'なし'}`);
       const picked = [];
       for (const item of [...cand.filter((x, i) => cand.findIndex((y) => y.angle === x.angle) === i), ...cand]) {
-        if (picked.length >= 3 || picked.some((p) => p.actress === item.actress)) continue;
+        if (picked.length >= (process.env.CARDS_ALL ? 12 : 3) || picked.some((p) => p.actress === item.actress)) continue; // CARDS_ALL=1＝手元で全部の型の見本を見る
         picked.push(item);
       }
       const at = picked.findIndex((x) => isNew(x.angle));
@@ -865,7 +926,7 @@ const actressFacts = {};
       // 上の2本が両方とも新人系なら、2本目を新人系でないいちばん強いものに替える（1日2本のうち新人系は1本）
       if (picked.length > 1 && isNew(picked[0].angle) && isNew(picked[1].angle)) {
         const other = cand.find((x) => !isNew(x.angle) && x.actress !== picked[0].actress);
-        if (other) { const k = picked.findIndex((x) => x === other); if (k >= 0) picked.splice(k, 1); picked.splice(1, 0, other); picked.length = Math.min(picked.length, 3); }
+        if (other) { const k = picked.findIndex((x) => x === other); if (k >= 0) picked.splice(k, 1); picked.splice(1, 0, other); if (!process.env.CARDS_ALL) picked.length = Math.min(picked.length, 3); }
       }
       const lastFirst = xLedger[prevDay]?.first;
       if (picked.length > 1 && picked[0].angle === lastFirst && picked[1].angle !== lastFirst) [picked[0], picked[1]] = [picked[1], picked[0]];
@@ -879,7 +940,7 @@ const actressFacts = {};
         items.push({ type: 'article', file: `article/${day}-${order}.png`, day, order, theme, layout, label: 'AV番付ニュース', head: `${jp(day)}の総合番付`, topLabel: `${mdJ(day)}の上位3`, topNote: `全${num(total)}作品の中の順位`, top3: top3.map(({ rank, name, image }) => ({ rank, name: name.replace(' ほか', ''), image })), ...rest });
       });
     }
-    writeFileSync(xLedgerPath, JSON.stringify(xLedger));
+    if (!process.env.CARDS_ALL) writeFileSync(xLedgerPath, JSON.stringify(xLedger));
     // 月曜：女優番付の発表（いちばん新しい発表済みの週）。リンクはこの1本だけ
     if (jid && weeklyJoyu[jid].rows.length >= 3) {
       const chart = weeklyJoyu[jid];
