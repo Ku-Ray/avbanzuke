@@ -185,7 +185,7 @@ def daily(it):
     # 上位3は大きく（写真つきの3枠）、4〜10位は2列の表
     im, d = base('daily')
     d.rectangle([115, 52, 385, 116], fill=RED)
-    d.text((139, 56), '今日の番付', font=F(38), fill=BG)
+    d.text((250 - d.textlength(it.get('label', '今日の番付'), font=F(38)) / 2, 56), it.get('label', '今日の番付'), font=F(38), fill=BG)
     d.text((405, 62), it['head'], font=F(30, 600), fill=SUB)
     rows = it['rows']
     for i, r in enumerate(rows[:3]):
@@ -219,7 +219,7 @@ def daily(it):
             d.line([x0, y + step - 3, x0 + 515, y + step - 3], fill=(205, 196, 176), width=1)
     # 右の列の空いた1行に、サイトへの案内
     note = F(22, 600)
-    d.text((70 + 545 + 82, top + 3 * step + 18), '11位からはサイトの番付に', font=note, fill=SUB)
+    d.text((70 + 545 + 82, top + 3 * step + 18), it.get('note', '11位からはサイトの番付に'), font=note, fill=SUB)
     center(d, 606, FOOT, F(24, 600), SUB)
     return im
 
@@ -265,7 +265,7 @@ def main():
         return og()
     src = os.path.join(ROOT, '.cache/cards.json')
     items = json.load(open(src, encoding='utf-8'))
-    draw = {'news': news, 'joyu': joyu, 'table': table, 'daily': daily}
+    draw = {'news': news, 'joyu': joyu, 'table': table, 'daily': daily, 'weekly': daily}
     for it in items:
         path = os.path.join(OUT, it['file'])
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -274,7 +274,7 @@ def main():
     with open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8') as fp:
         json.dump([{k: it[k] for k in keep if k in it} for it in items], fp, ensure_ascii=False)
     # 見本の一覧（毎朝ここを開けば、その日に出す画像と文をまとめて見られる。検索には出さない）
-    order = {'daily': 0, 'news': 1, 'table': 2, 'joyu': 3}
+    order = {'daily': 0, 'news': 1, 'weekly': 2, 'table': 3, 'joyu': 4}
     latest = max((i['day'] for i in items if 'day' in i), default='')
     show = [i for i in items if i.get('day', latest) == latest and i['type'] != 'joyu']
     show += [i for i in items if i['type'] == 'joyu' and i.get('good')][:12]
@@ -284,7 +284,7 @@ def main():
     cells = ''.join(f'<figure><img src="/cards/{i["file"]}" loading="lazy" width="600" height="338"><figcaption><b>{i["type"]}</b><pre>{esc(i["text"])}</pre></figcaption></figure>' for i in show)
     with open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8') as fp:
         fp.write(f'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1"><title>投稿の見本 {latest}</title><style>body{{font-family:sans-serif;margin:16px;background:#eee}}figure{{display:inline-block;vertical-align:top;margin:0 12px 20px 0;width:600px;max-width:100%;background:#fff;padding:8px}}img{{width:100%;height:auto}}pre{{white-space:pre-wrap;font-size:13px;margin:6px 0 0}}</style><h1 style="font-size:18px">投稿の見本（{latest}）</h1>{cells}</html>')
-    print(f"cards: {len(items)}枚（毎日 {sum(i['type'] == 'daily' for i in items)}・ニュース {sum(i['type'] == 'news' for i in items)}・番付カード {sum(i['type'] == 'joyu' for i in items)}・番付表 {sum(i['type'] == 'table' for i in items)}）")
+    print(f"cards: {len(items)}枚（週間 {sum(i['type'] == 'weekly' for i in items)}・毎日 {sum(i['type'] == 'daily' for i in items)}・ニュース {sum(i['type'] == 'news' for i in items)}・番付カード {sum(i['type'] == 'joyu' for i in items)}・番付表 {sum(i['type'] == 'table' for i in items)}）")
 
 
 if __name__ == '__main__':

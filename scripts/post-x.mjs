@@ -1,8 +1,8 @@
 // X への定時の投稿（自作の画像1枚＋文）。元＝本番の /cards/index.json（毎朝 scripts/cards.py が作る）
 // 使い方：node scripts/post-x.mjs noon|evening|night [--dry]
-//   noon（12:10）＝今日の番付 上位10。月曜は女優番付の表（その週の発表があったときだけ）
-//   evening（18:10）＝番付ニュースの1本目（総合1位・連続1位・初の番付入り・自己最高位のときだけ）。月曜は今日の番付 上位10
-//   night（火〜金 21:00）＝女優の番付カード（印のあるものを順位の順に、火=1人目・水=2人目…）
+//   noon（12:10）＝今日の番付 上位10。月曜は女優番付の表
+//   evening（18:10）＝番付ニュースの1本目（総合1位・連続1位・初の番付入り・自己最高位のときだけ）。月曜は週間番付（作品）上位10
+//   night（21:00）＝火〜金は女優の番付カード（印のあるものを順位の順に、火=1人目…）。月曜は今日の番付 上位10
 // 同じものを2回出さないための決まり：その日の記録（day が今日）のものだけ出す・番付表は前の日曜で終わった週のものだけ
 // 鍵（環境変数）：X_CLIENT_ID / X_CLIENT_SECRET（OAuth 2.0）と CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID。無いときは出す内容を表示するだけ
 // 更新用のトークンは使うたびに新しいものに替わるので、KV（x:refresh）に置いて毎回入れ替える
@@ -51,12 +51,12 @@ const pick = (items) => {
   const strong = /^【(総合1位|\d+日連続1位|初の番付入り|自己最高位)】/;
   const news = items.find((i) => i.type === 'news' && i.day === today && i.order === 1 && strong.test(i.text));
   const table = items.find((i) => i.type === 'table' && i.week === lastWeek);
-  if (slot === 'noon') return dow === 1 && table ? table : daily;
-  if (slot === 'evening') return dow === 1 && table ? daily : news;
-  if (slot === 'night') {
-    if (dow < 2 || dow > 5) return undefined;
-    return items.filter((i) => i.type === 'joyu' && i.good && i.week === lastWeek)[dow - 2];
-  }
+  const weekly = items.find((i) => i.type === 'weekly' && i.week === lastWeek);
+  // 月曜（週間の発表の日）：昼＝女優番付の表、夕＝週間番付（作品）、夜＝今日の番付。発表が無い月曜はふだんの形
+  if (dow === 1 && (table || weekly)) return { noon: table ?? weekly, evening: table ? weekly : news, night: daily }[slot];
+  if (slot === 'noon') return daily;
+  if (slot === 'evening') return news;
+  if (slot === 'night') return dow >= 2 && dow <= 5 ? items.filter((i) => i.type === 'joyu' && i.good && i.week === lastWeek)[dow - 2] : undefined;
   throw new Error('noon / evening / night のどれかを指定');
 };
 

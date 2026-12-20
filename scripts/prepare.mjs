@@ -504,9 +504,9 @@ const actressFacts = {};
     const prevPos = days[rankDays[n - 1]].sogoPos;
     const rows = days[day].depts.sogo.slice(0, 10).map((cid, index) => {
       const prev = prevPos[cid] ?? null;
-      // 画像の行：出演者3人までは全員の名前、4人以上は1人目＋「ほか」、記載なしはメーカー名。写真は1人目
+      // 画像の行：出演者3人までは全員の名前、4人以上は1人目＋「ほか」、記載なしは「企画作品」「VR作品」（メーカー名は語が選べないので出さない）。写真は1人目
       const cast = (meta[cid]?.actresses ?? []).filter((x) => !joyuBlock.has(String(x.id)));
-      const name = !cast.length ? (meta[cid]?.maker?.name ?? '') : cast.length <= JOYU_CAST_MAX ? cast.map((x) => x.name.replace(/（.*?）/g, '')).join('・') : `${cast[0].name.replace(/（.*?）/g, '')} ほか`;
+      const name = !cast.length ? ((meta[cid]?.genres ?? []).some((g) => /VR専用/.test(g.name)) ? 'VR作品' : '企画作品') : cast.length <= JOYU_CAST_MAX ? cast.map((x) => x.name.replace(/（.*?）/g, '')).join('・') : `${cast[0].name.replace(/（.*?）/g, '')} ほか`;
       const badge = (meta[cid]?.genres ?? []).some((g) => /VR専用/.test(g.name)) ? 'VR' : cast.length ? '' : '企画';
       return { rank: index + 1, image: cast.length ? photoOf(String(cast[0].id)) : null, name, noCast: !cast.length, badge, code: codeOf(cid), who: [castNames(cid).join('・'), codeOf(cid)].filter(Boolean).join('　'), move: prev === null ? '初' : prev === index + 1 ? '変わらず' : `前回 ${num(prev)}位` , up: prev === null || prev > index + 1 };
     });
@@ -516,6 +516,25 @@ const actressFacts = {};
       text: `【${md(day)}の番付】総合1位は ${rows[0].who.replace('　', ' ')}\n\n${rows.slice(1, 3).map((r) => `${r.rank}位 ${r.who.replace('　', ' ')}`).join('\n')}\n\n${outside ? `上位10のうち${outside}作が、前の記録日は100位の外でした。` : '上位10は前の記録日も100位以内の顔ぶれです。'}4位からは画像で。\n全${num(days[day].total)}作品の中の順位（AV番付調べ）`, link: `${ORIGIN}/banzuke/sogo`,
     });
   });
+  // 週間番付（作品・総合）上位10。いちばん新しい発表済みの週。絵の型は「今日の番付」と同じ
+  const wid = weeklyIds.filter((x) => weekly[x].published && weekly[x].depts?.sogo?.length).at(-1);
+  if (wid) {
+    const week = weekly[wid];
+    const range = `${md(week.monday)}〜${md(week.sunday)}`;
+    const rows = week.depts.sogo.slice(0, 10).map((r) => {
+      const cid = r.cid;
+      const cast = (meta[cid]?.actresses ?? []).filter((x) => !joyuBlock.has(String(x.id)));
+      const name = !cast.length ? ((meta[cid]?.genres ?? []).some((g) => /VR専用/.test(g.name)) ? 'VR作品' : '企画作品') : cast.length <= JOYU_CAST_MAX ? cast.map((x) => x.name.replace(/（.*?）/g, '')).join('・') : `${cast[0].name.replace(/（.*?）/g, '')} ほか`;
+      const badge = (meta[cid]?.genres ?? []).some((g) => /VR専用/.test(g.name)) ? 'VR' : cast.length ? '' : '企画';
+      return { rank: r.rank, image: cast.length ? photoOf(String(cast[0].id)) : null, name, noCast: !cast.length, badge, code: codeOf(cid), who: whoOf(cid), points: r.points,
+        move: r.isNew ? '初登場' : r.reentry ? '返り咲き' : r.prev === r.rank ? '先週と同じ' : `先週 ${r.prev}位`, up: r.isNew || r.reentry || r.prev > r.rank };
+    });
+    const fresh = week.depts.sogo.slice(0, 10).filter((r) => r.isNew).length;
+    items.push({
+      type: 'weekly', file: `weekly/${wid}.png`, week: wid, label: '週間番付', head: `${range} の週　総合 上位10`, note: '100位まではサイトの週間番付に', rows,
+      text: `【週間番付】${range}の週\n\n${rows.slice(0, 3).map((r) => `${r.rank}位 ${r.who}（${num(r.points)}点）`).join('\n')}\n\n${fresh && fresh < rows.length ? `上位10のうち${fresh}作が初登場。` : ''}毎日の順位を点数にして1週間ぶん足した番付です。4位からは画像で。（AV番付調べ）`, link: `${ORIGIN}/weekly/${wid}/sogo`,
+    });
+  }
   const joyuIds = Object.keys(weeklyJoyu).sort();
   const jid = joyuIds.at(-1);
   // 女優の写真（FANZA の女優情報の画像・サイトの女優ページと同じもの）。画像に入れるかは cards.py の CARDS_PHOTO で切り替える
