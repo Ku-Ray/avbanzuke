@@ -504,7 +504,11 @@ const actressFacts = {};
     const prevPos = days[rankDays[n - 1]].sogoPos;
     const rows = days[day].depts.sogo.slice(0, 10).map((cid, index) => {
       const prev = prevPos[cid] ?? null;
-      return { rank: index + 1, image: photosOf(cid)[0] ?? null, who: [castNames(cid).join('・'), codeOf(cid)].filter(Boolean).join('　'), move: prev === null ? '初' : prev === index + 1 ? '変わらず' : `前回 ${num(prev)}位` , up: prev === null || prev > index + 1 };
+      // 画像の行：出演者3人までは全員の名前、4人以上は1人目＋「ほか」、記載なしはメーカー名。写真は1人目
+      const cast = (meta[cid]?.actresses ?? []).filter((x) => !joyuBlock.has(String(x.id)));
+      const name = !cast.length ? (meta[cid]?.maker?.name ?? '') : cast.length <= JOYU_CAST_MAX ? cast.map((x) => x.name.replace(/（.*?）/g, '')).join('・') : `${cast[0].name.replace(/（.*?）/g, '')} ほか`;
+      const badge = (meta[cid]?.genres ?? []).some((g) => /VR専用/.test(g.name)) ? 'VR' : cast.length ? '' : '企画';
+      return { rank: index + 1, image: cast.length ? photoOf(String(cast[0].id)) : null, name, noCast: !cast.length, badge, code: codeOf(cid), who: [castNames(cid).join('・'), codeOf(cid)].filter(Boolean).join('　'), move: prev === null ? '初' : prev === index + 1 ? '変わらず' : `前回 ${num(prev)}位` , up: prev === null || prev > index + 1 };
     });
     const outside = days[day].depts.sogo.slice(0, 10).filter((cid) => (prevPos[cid] ?? 9999) > 100).length;
     items.push({

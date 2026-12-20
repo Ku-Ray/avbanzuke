@@ -168,25 +168,58 @@ def table(it):
     return im
 
 
+def face(im, d, r, x, y, size):
+    # 写真。無い行（出演者の記載なし）は「VR」「企画」の札を同じ大きさで置く
+    ph = photo(r.get('image'), size)
+    if ph:
+        im.paste(ph, (int(x), int(y)))
+        d.rectangle([x - 2, y - 2, x + size + 1, y + size + 1], outline=INK, width=2)
+        return
+    d.rectangle([x - 2, y - 2, x + size + 1, y + size + 1], fill=(232, 222, 200), outline=INK, width=2)
+    label = r.get('badge') or '作品'
+    f = F(int(size * (0.42 if len(label) == 2 else 0.5)), 700)
+    d.text((x + (size - d.textlength(label, font=f)) / 2, y + size * 0.22), label, font=f, fill=SUB)
+
+
 def daily(it):
+    # 上位3は大きく（写真つきの3枠）、4〜10位は2列の表
     im, d = base('daily')
-    d.rectangle([115, 56, 385, 120], fill=RED)
-    d.text((139, 60), '今日の番付', font=F(38), fill=BG)
-    d.text((405, 66), it['head'], font=F(30, 600), fill=SUB)
-    top, step = 138, 45.5
-    for i, r in enumerate(it['rows']):
-        y = top + i * step
-        d.text((120 - d.textlength(str(r['rank']), font=F(34)), y), str(r['rank']), font=F(34), fill=RED)
-        d.text((126, y + 8), '位', font=F(22, 600), fill=RED)
-        ph = photo(r.get('image'), 40)
-        if ph:
-            im.paste(ph, (180, int(y + 4)))
-        f, size = fit(d, r['who'], 34, 650)
-        d.text((236, y + (34 - size) / 2), r['who'], font=f, fill=INK)
-        mf = F(24, 700 if r['up'] else 500)
-        d.text((W - 80 - d.textlength(r['move'], font=mf), y + 8), r['move'], font=mf, fill=RED if r['up'] else SUB)
-        if i < len(it['rows']) - 1:
-            d.line([70, y + step - 1, W - 70, y + step - 1], fill=(205, 196, 176), width=1)
+    d.rectangle([115, 52, 385, 116], fill=RED)
+    d.text((139, 56), '今日の番付', font=F(38), fill=BG)
+    d.text((405, 62), it['head'], font=F(30, 600), fill=SUB)
+    rows = it['rows']
+    for i, r in enumerate(rows[:3]):
+        x0 = 62 + i * 364
+        face(im, d, r, x0 + 4, 140, 160)
+        tx, tw = x0 + 180, 168
+        d.text((tx, 132), str(r['rank']), font=F(64), fill=RED)
+        d.text((tx + d.textlength(str(r['rank']), font=F(64)) + 4, 160), '位', font=F(30, 700), fill=RED)
+        f, size = fit(d, r['name'], 36, tw, 900 if not r.get('noCast') else 700, floor=18)
+        d.text((tx, 214 + (36 - size) / 2), r['name'], font=f, fill=INK if not r.get('noCast') else SUB)
+        f, size = fit(d, r['code'], 26, tw, 700, floor=18)
+        d.text((tx, 258), r['code'], font=f, fill=INK)
+        mf = F(22, 700 if r['up'] else 500)
+        d.text((tx, 290), r['move'], font=mf, fill=RED if r['up'] else SUB)
+    d.line([70, 322, W - 70, 322], fill=INK, width=2)
+    top, step = 334, 66
+    for i, r in enumerate(rows[3:10]):
+        col, row = divmod(i, 4)
+        x0, y = 70 + col * 545, top + row * step
+        rk = str(r['rank'])
+        d.text((x0 + 44 - d.textlength(rk, font=F(36)), y + 2), rk, font=F(36), fill=RED)
+        d.text((x0 + 48, y + 16), '位', font=F(20, 600), fill=RED)
+        face(im, d, r, x0 + 82, y + 5, 50)
+        mf = F(20, 700 if r['up'] else 500)
+        mw = d.textlength(r['move'], font=mf)
+        d.text((x0 + 515 - mw, y + 18), r['move'], font=mf, fill=RED if r['up'] else SUB)
+        who = f"{r['name']}　{r['code']}" if r['name'] else r['code']
+        f, size = fit(d, who, 30, 515 - 148 - mw - 14, 900, floor=18)
+        d.text((x0 + 148, y + 8 + (30 - size) / 2), who, font=f, fill=INK)
+        if row < 3 and i + 1 < len(rows[3:10]) and (i + 1) % 4:
+            d.line([x0, y + step - 3, x0 + 515, y + step - 3], fill=(205, 196, 176), width=1)
+    # 右の列の空いた1行に、サイトへの案内
+    note = F(22, 600)
+    d.text((70 + 545 + 82, top + 3 * step + 18), '11位からはサイトの番付に', font=note, fill=SUB)
     center(d, 606, FOOT, F(24, 600), SUB)
     return im
 

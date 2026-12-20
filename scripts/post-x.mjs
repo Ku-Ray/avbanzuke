@@ -13,9 +13,11 @@ const slot = process.argv[2];
 const keys = ['X_CLIENT_ID', 'X_CLIENT_SECRET', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'].map((k) => process.env[k] ?? '');
 const KV = '69e2014fe9e9494684f163a64507a49d'; // wrangler.jsonc の REQUESTS と同じ保管庫
 const dry = process.argv.includes('--dry') || keys.some((k) => !k);
+const START = '2026-12-21'; // 定時の投稿はこの日から（12-20 は手で1本だけ出した）。--force で無視
 
 const jst = new Date(Date.now() + 9 * 3600 * 1000);
 const today = jst.toISOString().slice(0, 10);
+if (today < START && !process.argv.includes('--force') && !dry) { console.log(`post-x: ${START} から始める`); process.exit(0); }
 const dow = jst.getUTCDay(); // 0=日 1=月 …
 
 // ISO の週（月曜はじまり）。番付表は「きのう（日曜）で終わった週」のものだけ出す
