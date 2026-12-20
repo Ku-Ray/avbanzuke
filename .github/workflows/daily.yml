@@ -52,10 +52,16 @@ jobs:
           # 名前の削除の依頼があった作品（AV大全と同じ一覧。取れなければ止める＝消したはずの名前を出さない）
           curl -sf https://raw.githubusercontent.com/Ku-Ray/avtaizen/main/src/identify_block.json -o data/identify_block.json
       - run: npm run build
-      - name: 投稿用の画像を作る（番付ニュース・女優の番付カード・番付表。失敗してもサイトの公開は止めない）
+      - name: 投稿用の画像を作る（記事型ほか。失敗してもサイトの公開は止めない）
         continue-on-error: true
         run: |
-          pip install --quiet pillow==11.3.0
+          pip install --quiet pillow==11.3.0 fonttools==4.60.2
+          # 顔写真の拡大（Real-ESRGAN・GPU なしなのでソフトウェアの Vulkan で動かす）。入らない・動かないときは cards.py がふつうの拡大に落とす
+          # 拡大した写真は data/banzuke/faces に置かれ、次の「台帳を保管」でサーバーに残る（1人1回だけ作る）
+          (sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 libgomp1 unzip \
+            && curl -sfL -o /tmp/esr.zip https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip \
+            && unzip -q -o /tmp/esr.zip -d /tmp/esr && chmod +x /tmp/esr/realesrgan-ncnn-vulkan) || echo "拡大の道具が入らない"
+          if [ -x /tmp/esr/realesrgan-ncnn-vulkan ]; then export ESRGAN_DIR=/tmp/esr; fi
           npm run cards
       - name: 番付の台帳を保管（週間番付は発表したら固定）
         run: scripts/retry.sh rsync -az -e "ssh -i ~/.ssh/id_deploy" data/banzuke "$REMOTE:avbanzuke-data/"

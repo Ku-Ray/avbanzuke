@@ -1,4 +1,4 @@
-# 投稿用の画像を作る（番付ニュース・女優の番付カード・女優番付の表）
+# 投稿用の画像を作る（記事型＝投稿に使う型。番付ニュース・女優の番付カード・女優番付の表は見本に残すだけ）
 # 元＝.cache/cards.json（scripts/prepare.mjs の 7）→ 出力＝dist/cards/*.png と dist/cards/index.json（投稿の文・画像・リンク）
 # 使い方：python3 scripts/cards.py（Pillow が要る）。フォント＝assets/fonts（Noto Serif JP／Noto Sans JP・SIL OFL）
 import io, json, os, sys, urllib.request
@@ -224,6 +224,268 @@ def daily(it):
     return im
 
 
+# ================= 記事型（12-20・投稿に使うのはこの型だけ） =================
+# 白地・黒帯・ゴシック太字。2400×1350（座標は 1200×675 で書き、2倍で描く）
+# 書体＝LINE Seed JP（assets/fonts・SIL OFL）。出ない字だけ Noto Sans JP に落とす
+# 顔写真＝FANZA の女優情報の画像（125px）を Real-ESRGAN で4倍に。拡大した写真は data/banzuke/faces に置き、台帳と一緒に保管する（1人1回）
+#   ESRGAN_DIR（realesrgan-ncnn-vulkan と models のあるフォルダ）が無い・動かないときは、ふつうの拡大＋輪郭強調に落とす
+S = 2
+WHITE, BLACK, ARED, YEL, GRAY, PALE, PINK = (255, 255, 255), (17, 17, 17), (214, 30, 40), (255, 222, 0), (105, 105, 105), (244, 244, 244), (255, 236, 238)
+SEED = ('LINESeedJP-ExtraBold.ttf', 'LINESeedJP-Bold.ttf', 'LINESeedJP-Regular.ttf')
+FACES = os.path.join(ROOT, 'data/banzuke/faces')
+ESR = os.environ.get('ESRGAN_DIR', '')
+ESR_MAX = int(os.environ.get('ESRGAN_MAX', '8'))  # 1回の実行で新しく拡大する人数の上限
+_seed, _cmap, _esr = {}, {}, {'made': 0, 'failed': 0, 'sec': 0.0}
+
+
+def _kind(weight):
+    return 0 if weight >= 800 else 1 if weight >= 700 else 2
+
+
+def _covers(kind, ch):
+    if kind not in _cmap:
+        try:
+            from fontTools.ttLib import TTFont
+            _cmap[kind] = set(TTFont(os.path.join(ROOT, 'assets/fonts', SEED[kind]), lazy=True).getBestCmap())
+        except Exception:
+            _cmap[kind] = None
+    return _cmap[kind] is None or ord(ch) in _cmap[kind] or ch.isspace()
+
+
+def _runs(text, size, weight):
+    # [(文字列, 書体)]。LINE Seed JP に無い字は Noto Sans JP で描く
+    kind, px = _kind(weight), int(round(size * S))
+    if (px, kind) not in _seed:
+        _seed[(px, kind)] = ImageFont.truetype(os.path.join(ROOT, 'assets/fonts', SEED[kind]), px)
+    main, out = _seed[(px, kind)], []
+    for ch in text:
+        ok = _covers(kind, ch)
+        if out and out[-1][2] == ok:
+            out[-1][0] += ch
+        else:
+            out.append([ch, None, ok])
+    for run in out:
+        if run[2]:
+            run[1] = main
+        else:
+            key = ('noto', px, weight)
+            if key not in _seed:
+                f = ImageFont.truetype(os.path.join(ROOT, 'assets/fonts/NotoSansJP-wght.ttf'), px)
+                f.set_variation_by_axes([max(400, min(900, weight))])
+                _seed[key] = f
+            run[1] = _seed[key]
+    return [(t, f) for t, f, _ in out]
+
+
+class SD:
+    # 1200×675 の座標で書いて、2倍の画像に描く包み。font は (大きさ, 太さ)
+    def __init__(self, d):
+        self.d = d
+
+    def rectangle(self, xy, **k):
+        if 'width' in k:
+            k['width'] *= S
+        self.d.rectangle([v * S for v in xy], **k)
+
+    def ellipse(self, xy, **k):
+        if 'width' in k:
+            k['width'] *= S
+        self.d.ellipse([v * S for v in xy], **k)
+
+    def line(self, pts, fill=None, width=1):
+        self.d.line([(x * S, y * S) for x, y in pts], fill=fill, width=width * S, joint='curve')
+
+    def text(self, xy, t, font, fill=None):
+        x = xy[0] * S
+        for part, f in _runs(t, *font):
+            self.d.text((x, xy[1] * S), part, font=f, fill=fill)
+            x += self.d.textlength(part, font=f)
+
+    def tw(self, t, font):
+        return sum(self.d.textlength(part, font=f) for part, f in _runs(t, *font)) / S
+
+
+def afit(d, text, size, max_w, weight=900, floor=14):
+    while size > floor and d.tw(text, (size, weight)) > max_w:
+        size -= 1
+    return (size, weight), size
+
+
+def big(url, size):
+    # 顔写真を size×S の大きさで返す。取れなければ None
+    if photo(url, 125) is None:
+        return None
+    name = url.rsplit('/', 1)[-1]
+    src, up = os.path.join(CACHE, name), os.path.join(FACES, name.rsplit('.', 1)[0] + '.jpg')
+    px = int(size * S)
+    # 2回失敗したらその日はもう試さない（動かない環境で待ち時間が積み上がり、サイトの公開が遅れるのを防ぐ）
+    if px > 250 and not os.path.exists(up) and ESR and _esr['made'] < ESR_MAX and _esr['failed'] < 2:
+        import subprocess, tempfile, time
+        t0, tmp = time.time(), os.path.join(tempfile.gettempdir(), 'esr_' + name + '.png')
+        try:
+            subprocess.run([os.path.join(ESR, 'realesrgan-ncnn-vulkan'), '-i', src, '-o', tmp, '-n', 'realesrgan-x4plus'], cwd=ESR, capture_output=True, timeout=int(os.environ.get('ESRGAN_TIMEOUT', '180')))
+            out = Image.open(tmp).convert('RGB')
+            if out.size[0] < 400:
+                raise ValueError('small')
+            os.makedirs(FACES, exist_ok=True)
+            out.save(up, quality=93)
+            _esr['made'] += 1
+        except Exception as e:
+            _esr['failed'] += 1
+            print(f'cards: 写真の拡大に失敗 {name} {type(e).__name__}')
+        _esr['sec'] += time.time() - t0
+    if px > 250 and os.path.exists(up):
+        return Image.open(up).convert('RGB').resize((px, px), Image.LANCZOS)
+    im = Image.open(src).convert('RGB').resize((px, px), Image.LANCZOS)
+    if px > 250:
+        from PIL import ImageFilter
+        im = im.filter(ImageFilter.UnsharpMask(radius=3, percent=70, threshold=2))
+    return im
+
+
+def person(im, d, url, x, y, size, name, label_h, badge=None, frame=WHITE):
+    # 写真＋下に黒い名前の札＋左上に順位の丸い札
+    d.rectangle([x - 5, y - 5, x + size + 4, y + size + 4], fill=frame)
+    ph = big(url, size) if url else None
+    if ph:
+        im.paste(ph, (int(x * S), int(y * S)))
+    else:
+        d.rectangle([x, y, x + size, y + size], fill=(215, 215, 215))
+    d.rectangle([x, y + size - label_h, x + size, y + size], fill=BLACK)
+    f, s = afit(d, name, int(label_h * 0.66), size - 12, 900, floor=10)
+    d.text((x + (size - d.tw(name, f)) / 2, y + size - label_h + (label_h - s * 1.45) / 2), name, f, fill=WHITE)
+    if badge:
+        r, t = max(26, size // 7), str(badge)
+        d.ellipse([x - 10, y - 10, x - 10 + 2 * r, y - 10 + 2 * r], fill=ARED, outline=WHITE, width=3)
+        f, s = afit(d, t, int(r * 1.05), r * 1.55, 900, floor=10)
+        d.text((x - 10 + r - d.tw(t, f) / 2, y - 10 + r - s * 0.74), t, f, fill=WHITE)
+
+
+def parts(d, x, y, segs, size, weight=900):
+    # 色ちがいの文字を続けて書く。w＝白・y＝黄・k＝黒・m＝黒＋黄色のマーカー
+    for text, col in segs:
+        w = d.tw(text, (size, weight))
+        if col == 'm':
+            d.rectangle([x - 2, y + size * 0.60, x + w + 2, y + size * 1.10], fill=YEL)
+        d.text((x, y), text, (size, weight), fill={'w': WHITE, 'y': YEL}.get(col, BLACK))
+        x += w
+    return x
+
+
+def wrap(d, text, font, width):
+    # 行頭に句読点が来ないように折り返す
+    lines, cur = [], ''
+    for ch in text:
+        if ch == '\n':
+            lines.append(cur)
+            cur = ''
+        elif d.tw(cur + ch, font) > width:
+            # 句読点・閉じかっこは行頭に置かない：前の字（と続く句読点）ごと次の行へ送る
+            keep = ''
+            if ch in '、。）」':
+                while cur and cur[-1] in '、。）」':
+                    keep, cur = cur[-1] + keep, cur[:-1]
+                if cur:
+                    keep, cur = cur[-1] + keep, cur[:-1]
+            lines.append(cur)
+            cur = keep + ch
+        else:
+            cur += ch
+    return lines + [cur]
+
+
+def article(it):
+    _im = Image.new('RGB', (W * S, H * S), WHITE)
+    d = SD(ImageDraw.Draw(_im))
+    # 上：黒帯（赤い札・日付・見出し）＋赤い下線
+    d.rectangle([0, 0, W, 150], fill=BLACK)
+    d.rectangle([0, 150, W, 158], fill=ARED)
+    w = d.tw(it['label'], (24, 900)) + 30
+    d.rectangle([36, 20, 36 + w, 58], fill=ARED)
+    d.text((51, 21), it['label'], (24, 900), fill=WHITE)
+    d.text((36 + w + 18, 24), it['head'], (21, 600), fill=(205, 205, 205))
+    size = 66
+    while size > 34 and sum(d.tw(t, (size, 900)) for t, _ in it['segs']) > W - 72:
+        size -= 2
+    parts(d, 36, 66 + (66 - size) * 0.6, it['segs'], size)
+    # 左：桃色の面に顔写真＋データの札
+    d.rectangle([0, 158, 396, H], fill=PINK)
+    person(_im, d, it['hero'].get('image'), 36, 180, 324, it['hero']['name'], 54, badge=it['hero'].get('badge'))
+    y = 524
+    for k, v in it['rows'][:4]:
+        d.rectangle([36, y, 146, y + 28], fill=BLACK)
+        f, s = afit(d, k, 17, 98, 800, floor=11)
+        d.text((44, y + 2 + (17 - s) * 0.7), k, f, fill=WHITE)
+        f, s = afit(d, v, 19, 396 - 156 - 10, 800, floor=12)
+        d.text((156, y + 1 + (19 - s) * 0.7), v, f, fill=BLACK)
+        y += 35
+    # 右：小見出し（数字にマーカー）＋赤い一言＋本文
+    x0, right = 424, W - 36
+    sub, kick = 46, it.get('kicker') or ''
+    need = lambda z: sum(d.tw(t, (z, 900)) for t, _ in it['sub']) + (16 + d.tw(kick, (26, 900)) if kick else 0)
+    while sub > 36 and need(sub) > right - x0:
+        sub -= 2
+    if need(sub) > right - x0:
+        kick = ''
+    x = parts(d, x0, 176 + (46 - sub) * 0.5, it['sub'], sub)
+    if kick:
+        d.text((x + 16, 196), kick, (26, 900), fill=ARED)
+    bsize = 23
+    while bsize > 18 and len(wrap(d, it['body'], (bsize, 600), right - x0)) * bsize * 1.48 > 176:
+        bsize -= 1
+    y = 248
+    for line in wrap(d, it['body'], (bsize, 600), right - x0):
+        d.text((x0, y), line, (bsize, 600), fill=BLACK)
+        y += bsize * 1.48
+    # 右下の左：上位3
+    d.rectangle([x0, 430, x0 + 300, 464], fill=BLACK)
+    f, s = afit(d, it['topLabel'], 20, 280, 900)
+    d.text((x0 + 12, 433), it['topLabel'], f, fill=YEL)
+    for i, r in enumerate(it['top3'][:3]):
+        me = r['name'] == it['hero']['name']
+        person(_im, d, r.get('image'), x0 + 6 + i * 100, 482, 88, r['name'], 22, badge=r['rank'], frame=ARED if me else WHITE)
+    f, s = afit(d, it['topNote'], 18, 300, 700)
+    d.text((x0, 596), it['topNote'], f, fill=GRAY)
+    # 右下の右：順位の推移（上ほど上位・対数の目盛り）
+    bx0, by0, bx1, by1 = x0 + 330, 430, right, 628
+    d.rectangle([bx0, by0, bx1, by1], fill=PALE)
+    tw_ = d.tw(it['chartTitle'], (20, 900)) + 24
+    d.rectangle([bx0, by0, bx0 + max(190, tw_), by0 + 34], fill=BLACK)
+    d.text((bx0 + 12, by0 + 3), it['chartTitle'], (20, 900), fill=YEL)
+    ser = it['series']
+    have = [p for p in ser if p.get('pos')]
+    if have:
+        import math
+        hi = math.log(max(max(p['pos'] for p in have) * 1.4, 3))
+        step = (bx1 - bx0 - 90) / max(1, len(ser) - 1)
+        pts = [((bx0 + 40 + i * step) if len(ser) > 1 else (bx0 + bx1) / 2, by0 + 62 + math.log(p['pos']) / hi * (by1 - by0 - 100), p) for i, p in enumerate(ser) if p.get('pos')]
+        if len(pts) > 1:
+            d.line([(px, py) for px, py, _ in pts], fill=ARED, width=5)
+        for px, py, _ in pts:
+            d.ellipse([px - 6, py - 6, px + 6, py + 6], fill=ARED)
+        every = 2 if len(ser) > 5 else 1
+        for i, p in enumerate(ser):
+            if (len(ser) - 1 - i) % every == 0:
+                t = f"{int(p['day'][5:7])}/{int(p['day'][8:])}"
+                d.text((bx0 + 40 + i * step - d.tw(t, (14, 600)) / 2, by1 - 26), t, (14, 600), fill=GRAY)
+        px, py, p = pts[-1]
+        d.ellipse([px - 11, py - 11, px + 11, py + 11], fill=ARED, outline=BLACK, width=3)
+        t = f"{p['pos']:,}位"
+        # 最後の点の順位。線が上から来るとき（順位が下がった日）は点の下に書く
+        down = len(pts) > 1 and pts[-2][1] < py - 4
+        d.text((px - 16 - d.tw(t, (30, 900)), py + 8 if down else max(by0 + 38, py - 22)), t, (30, 900), fill=ARED)
+        if len(pts) > 1:
+            qx, qy, q = pts[-2]
+            if q['pos'] / max(1, p['pos']) >= 3:
+                t = f"{q['pos']:,}位"
+                ty = qy - 40 if qy - 40 > by0 + 40 else qy + 10
+                d.text((qx + 12 - d.tw(t, (21, 900)), ty), t, (21, 900), fill=BLACK)
+    else:
+        d.text((bx0 + 24, by0 + 90), 'この期間は順位の記録なし', (18, 600), fill=GRAY)
+    d.text((x0, H - 22), '出典：AV番付調べ（FANZAの人気順を毎日記録して独自に集計）／写真：FANZA　avbanzuke.com', (11, 600), fill=(150, 150, 150))
+    return _im
+
+
 def og():
     # X のリンクカード用（twitter:image）。文字だけ・全ページ共通。public/og.png に置く（作り直すときだけ：python3 scripts/cards.py og）
     im, d = base()
@@ -265,25 +527,26 @@ def main():
         return og()
     src = os.path.join(ROOT, '.cache/cards.json')
     items = json.load(open(src, encoding='utf-8'))
-    draw = {'news': news, 'joyu': joyu, 'table': table, 'daily': daily, 'weekly': daily}
+    draw = {'news': news, 'joyu': joyu, 'table': table, 'daily': daily, 'weekly': daily, 'article': article}
     for it in items:
         path = os.path.join(OUT, it['file'])
         os.makedirs(os.path.dirname(path), exist_ok=True)
         draw[it['type']](it).save(path, optimize=True)
-    keep = ('type', 'file', 'day', 'order', 'week', 'id', 'name', 'stamp', 'good', 'text', 'link', 'withLink')
+    keep = ('type', 'file', 'day', 'order', 'week', 'angle', 'id', 'name', 'stamp', 'good', 'text', 'link', 'withLink')
     with open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8') as fp:
         json.dump([{k: it[k] for k in keep if k in it} for it in items], fp, ensure_ascii=False)
     # 見本の一覧（毎朝ここを開けば、その日に出す画像と文をまとめて見られる。検索には出さない）
-    order = {'daily': 0, 'news': 1, 'weekly': 2, 'table': 3, 'joyu': 4}
+    order = {'article': -1, 'daily': 0, 'news': 1, 'weekly': 2, 'table': 3, 'joyu': 4}  # 記事型（投稿に使う型）を先頭に
     latest = max((i['day'] for i in items if 'day' in i), default='')
     show = [i for i in items if i.get('day', latest) == latest and i['type'] != 'joyu']
     show += [i for i in items if i['type'] == 'joyu' and i.get('good')][:12]
     show += [i for i in items if i['type'] == 'joyu' and not i.get('good')][:6]
-    show.sort(key=lambda i: order[i['type']])
+    show.sort(key=lambda i: (order[i['type']], i.get('order', 9)))
     esc = lambda t: t.replace('&', '&amp;').replace('<', '&lt;')
-    cells = ''.join(f'<figure><img src="/cards/{i["file"]}" loading="lazy" width="600" height="338"><figcaption><b>{i["type"]}</b><pre>{esc(i["text"])}</pre></figcaption></figure>' for i in show)
+    cells = ''.join(f'<figure><img src="/cards/{i["file"]}" loading="lazy" width="600" height="338"><figcaption><b>{i["type"]}{"（投稿に使う型・" + i.get("angle", "") + "）" if i["type"] == "article" else ""}</b><pre>{esc(i["text"])}</pre></figcaption></figure>' for i in show)
     with open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8') as fp:
         fp.write(f'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1"><title>投稿の見本 {latest}</title><style>body{{font-family:sans-serif;margin:16px;background:#eee}}figure{{display:inline-block;vertical-align:top;margin:0 12px 20px 0;width:600px;max-width:100%;background:#fff;padding:8px}}img{{width:100%;height:auto}}pre{{white-space:pre-wrap;font-size:13px;margin:6px 0 0}}</style><h1 style="font-size:18px">投稿の見本（{latest}）</h1>{cells}</html>')
+    print(f"cards: 記事型 {sum(i['type'] == 'article' for i in items)}枚・写真の拡大 {'あり' if ESR else 'なし（ESRGAN_DIR が無い）'} 新しく{_esr['made']}人・失敗{_esr['failed']}・{_esr['sec']:.0f}秒")
     print(f"cards: {len(items)}枚（週間 {sum(i['type'] == 'weekly' for i in items)}・毎日 {sum(i['type'] == 'daily' for i in items)}・ニュース {sum(i['type'] == 'news' for i in items)}・番付カード {sum(i['type'] == 'joyu' for i in items)}・番付表 {sum(i['type'] == 'table' for i in items)}）")
 
 

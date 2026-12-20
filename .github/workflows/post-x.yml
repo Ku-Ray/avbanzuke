@@ -1,17 +1,16 @@
 # X への定時の投稿（自作の画像1枚＋文・元の投稿だけ）。出すものは scripts/post-x.mjs が本番の /cards/index.json から選ぶ
 # Secrets：X_CLIENT_ID / X_CLIENT_SECRET / CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID（無いあいだは出す内容を表示するだけ）。更新用トークンは KV に置く
-# 時刻（日本時間）：12:10 今日の番付（月曜は女優番付の表）／18:10 番付ニュース（月曜は週間番付）／21:00 火〜金 番付カード・月曜 今日の番付
+# 時刻（日本時間）：12:10 その日いちばん強い切り口の記事型／18:10 2番目の切り口（月曜は女優番付の発表・リンクつき）。切り口が無い日は出さない
 # GitHub の定時は数分〜数十分おくれることがある
 name: post-x
 on:
   schedule:
     - cron: "10 3 * * *"
     - cron: "10 9 * * *"
-    - cron: "0 12 * * 1-5"
   workflow_dispatch:
     inputs:
       slot:
-        description: noon / evening / night
+        description: noon / evening
         default: noon
       dry:
         description: 投稿せずに内容だけ見る（yes / no）
@@ -41,7 +40,6 @@ jobs:
           case "$CRON" in
             "10 3 * * *") SLOT=noon ;;
             "10 9 * * *") SLOT=evening ;;
-            "0 12 * * 1-5") SLOT=night ;;
             *) SLOT="${SLOT_IN:-noon}" ;;
           esac
           if [ "$DRY_IN" = "yes" ]; then node scripts/post-x.mjs "$SLOT" --dry; else node scripts/post-x.mjs "$SLOT"; fi

@@ -1,8 +1,7 @@
 // X への定時の投稿（自作の画像1枚＋文）。元＝本番の /cards/index.json（毎朝 scripts/cards.py が作る）
-// 使い方：node scripts/post-x.mjs noon|evening|night [--dry]
-//   noon（12:10）＝今日の番付 上位10。月曜は女優番付の表
-//   evening（18:10）＝番付ニュースの1本目（総合1位・連続1位・初の番付入り・自己最高位のときだけ）。月曜は週間番付（作品）上位10
-//   night（21:00）＝火〜金は女優の番付カード（印のあるものを順位の順に、火=1人目…）。月曜は今日の番付 上位10
+// 使い方：node scripts/post-x.mjs noon|evening [--dry]
+//   出すのは記事型（切り口のあるニュース・画像 2400×1350）だけ。その日の切り口の強い順に 1本目＝noon（12:10）・2本目＝evening（18:10）
+//   月曜の evening は女優番付の発表（この1本だけリンクつき）。切り口が無い日は出さない
 // 同じものを2回出さないための決まり：その日の記録（day が今日）のものだけ出す・番付表は前の日曜で終わった週のものだけ
 // 鍵（環境変数）：X_CLIENT_ID / X_CLIENT_SECRET（OAuth 2.0）と CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID。無いときは出す内容を表示するだけ
 // 更新用のトークンは使うたびに新しいものに替わるので、KV（x:refresh）に置いて毎回入れ替える
@@ -13,7 +12,7 @@ const slot = process.argv[2];
 const keys = ['X_CLIENT_ID', 'X_CLIENT_SECRET', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'].map((k) => process.env[k] ?? '');
 const KV = '69e2014fe9e9494684f163a64507a49d'; // wrangler.jsonc の REQUESTS と同じ保管庫
 const dry = process.argv.includes('--dry') || keys.some((k) => !k);
-const START = '2026-12-21'; // 定時の投稿はこの日から（12-20 は手で1本だけ出した）。--force で無視
+const START = '2026-12-21'; // 定時の投稿はこの日から。--force で無視
 
 const jst = new Date(Date.now() + 9 * 3600 * 1000);
 const today = jst.toISOString().slice(0, 10);
@@ -46,18 +45,14 @@ const trim = (text) => {
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 };
 
+// 出すのは記事型（type: article）だけ。和紙の型（daily・news・table・joyu・weekly）は見本に残すが投稿には使わない
 const pick = (items) => {
-  const daily = items.find((i) => i.type === 'daily' && i.day === today);
-  const strong = /^【(総合1位|\d+日連続1位|初の番付入り|自己最高位)】/;
-  const news = items.find((i) => i.type === 'news' && i.day === today && i.order === 1 && strong.test(i.text));
-  const table = items.find((i) => i.type === 'table' && i.week === lastWeek);
-  const weekly = items.find((i) => i.type === 'weekly' && i.week === lastWeek);
-  // 月曜（週間の発表の日）：昼＝女優番付の表、夕＝週間番付（作品）、夜＝今日の番付。発表が無い月曜はふだんの形
-  if (dow === 1 && (table || weekly)) return { noon: table ?? weekly, evening: table ? weekly : news, night: daily }[slot];
-  if (slot === 'noon') return daily;
-  if (slot === 'evening') return news;
-  if (slot === 'night') return dow >= 2 && dow <= 5 ? items.filter((i) => i.type === 'joyu' && i.good && i.week === lastWeek)[dow - 2] : undefined;
-  throw new Error('noon / evening / night のどれかを指定');
+  const articles = items.filter((i) => i.type === 'article' && i.day === today).sort((a, b) => a.order - b.order);
+  const weekly = items.find((i) => i.type === 'article' && i.angle === 'weekly' && i.week === lastWeek);
+  if (slot === 'noon') return articles[0];
+  // 月曜の夕方は女優番付の発表（リンクつきはこの1本だけ）。発表が無い月曜はふだんの形
+  if (slot === 'evening') return dow === 1 && weekly ? weekly : articles[1];
+  throw new Error('noon / evening のどちらかを指定');
 };
 
 // OAuth 2.0：KV の更新用トークンで新しいアクセストークンをもらい、返ってきた新しい更新用トークンをすぐ KV に戻す
@@ -88,7 +83,7 @@ const call = async (url, init) => {
 
 const items = await (await fetch(`${ORIGIN}/cards/index.json`, { cache: 'no-store' })).json();
 const item = pick(items);
-if (!item) { console.log(`post-x: ${slot} ${today} 出すものなし（今日の記録が無い・強い出来事が無い・印のある番付カードが無い）`); process.exit(0); }
+if (!item) { console.log(`post-x: ${slot} ${today} 出すものなし（今日の記録が無い・切り口が無い）`); process.exit(0); }
 const text = trim(item.text);
 console.log(`post-x: ${slot} ${today} ${item.type} ${item.file}（字数 ${weight(text)}/280）\n${text}`);
 if (dry) { console.log('post-x: 鍵が無い（または --dry）ので投稿しない'); process.exit(0); }
