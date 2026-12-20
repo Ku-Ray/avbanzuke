@@ -1,11 +1,11 @@
 # 投稿用の画像を作る（番付ニュース・女優の番付カード・女優番付の表）
 # 元＝.cache/cards.json（scripts/prepare.mjs の 7）→ 出力＝dist/cards/*.png と dist/cards/index.json（投稿の文・画像・リンク）
-# 使い方：python3 scripts/cards.py（Pillow が要る）。フォント＝assets/fonts（Noto Sans JP＝サイトのゴシック体に合わせた・SIL OFL）
+# 使い方：python3 scripts/cards.py（Pillow が要る）。フォント＝assets/fonts（Noto Serif JP／Noto Sans JP・SIL OFL）
 import io, json, os, sys, urllib.request
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONT = os.path.join(ROOT, 'assets/fonts/NotoSansJP-wght.ttf')
+FONT = os.path.join(ROOT, 'assets/fonts', 'NotoSansJP-wght.ttf' if os.environ.get('CARDS_FONT') == 'sans' else 'NotoSerifJP-wght.ttf')  # 明朝体。CARDS_FONT=sans でゴシック体
 OUT = os.path.join(ROOT, 'dist/cards')
 W, H = 1200, 675
 BG, INK, RED, SUB = (246, 240, 225), (26, 22, 18), (178, 34, 24), (110, 98, 84)
