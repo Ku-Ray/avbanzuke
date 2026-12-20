@@ -634,7 +634,7 @@ const actressFacts = {};
     const xLedger = readJson(xLedgerPath, {});
     const xFixed = { '2026-12-20': { first: 'top', heroes: ['1099472'] } }; // 手で出した日（この日に実際に出したのは首位交代の1本だけ）
     Object.assign(xLedger, xFixed);
-    for (const day of rankDays.slice(-2)) {
+    for (const day of rankDays.slice(process.env.CARDS_ALL ? -30 : -2)) {
       const n = rankDays.indexOf(day);
       if (n === 0) continue;
       const prevDay = rankDays[n - 1];
@@ -920,7 +920,7 @@ const actressFacts = {};
       console.log(`prepare: 記事型の候補 ${day} ${[...new Set(pool.map((x) => x.angle))].map((a) => `${a} ${pool.filter((x) => x.angle === a).length}`).join('・') || 'なし'}`);
       const picked = [];
       for (const item of [...cand.filter((x, i) => cand.findIndex((y) => y.angle === x.angle) === i), ...cand]) {
-        if (picked.length >= (process.env.CARDS_ALL ? 12 : 3) || picked.some((p) => p.actress === item.actress)) continue; // CARDS_ALL=1＝手元で全部の型の見本を見る
+        if (picked.length >= (process.env.CARDS_ALL ? 40 : 3) || picked.some((p) => p.actress === item.actress)) continue; // CARDS_ALL=1＝手元で全部の型の見本を見る
         picked.push(item);
       }
       const at = picked.findIndex((x) => isNew(x.angle));

@@ -492,8 +492,12 @@ def a_chart(d, it, bx0, by0, bx1, by1):
         # 最後の点の順位。線が上から来るとき（順位が下がった日）は点の下に書く
         down = len(pts) > 1 and pts[-2][1] < py - 4
         lw = d.tw(t, (30, 900))
-        if len(pts) > 1 and pts[-2][0] > px - 28 - lw and abs(pts[-2][1] - py) < 44:
-            # 1つ前の点がすぐ横にあるとき（2位→1位など）は、線に重ならないよう点の上に書く
+        # 字を置く場所の真ん中で、線がどれだけ下を通るか。近ければ（線がゆるい・前の点がすぐ横）点の上に書く
+        gap = (pts[-2][1] - py) * min(1, (16 + lw / 2) / max(1, px - pts[-2][0])) if len(pts) > 1 else 99
+        if down and py + 52 > by1 - 26:
+            # 下がった日で、下に書くと日付に重なるとき：点の右上に書く（線は左上から来る）
+            d.text((min(px - 14, bx1 - 6 - lw), py - 54), t, (30, 900), fill=ARED)
+        elif not down and gap < 26:
             d.text((px + 12 - lw, max(by0 + 4, py - 54)), t, (30, 900), fill=ARED)
         else:
             d.text((px - 16 - lw, py + 8 if down else max(by0 + 38, py - 22)), t, (30, 900), fill=ARED)
@@ -503,7 +507,7 @@ def a_chart(d, it, bx0, by0, bx1, by1):
             if q['pos'] / max(1, p['pos']) >= 3 and qy - py >= 60:
                 t = f"{q['pos']:,}位"
                 ty = qy - 40 if qy - 40 > by0 + 40 else qy + 10
-                d.text((qx + 12 - d.tw(t, (21, 900)), ty), t, (21, 900), fill=BLACK)
+                d.text((max(bx0 + 6, qx + 12 - d.tw(t, (21, 900))), ty), t, (21, 900), fill=BLACK)
     else:
         d.text((bx0 + 24, by0 + 90), 'この期間は順位の記録なし', (18, 600), fill=GRAY)
 
