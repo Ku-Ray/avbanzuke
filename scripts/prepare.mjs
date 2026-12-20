@@ -44,8 +44,11 @@ export const weekOf = (date) => {
 };
 
 // ---------- 1. 日の記録 ----------
-const archiveDays = readdirSync(`${DATA}/archive`).map((name) => name.match(/^(\d{4}-\d{2}-\d{2})\.json\.gz$/)?.[1]).filter(Boolean).sort();
-if (!archiveDays.length) throw new Error('data/archive に記録がない');
+const daysIn = (dir, re) => (existsSync(dir) ? readdirSync(dir) : []).map((name) => name.match(re)?.[1]).filter(Boolean).sort();
+// 元の記録（archive）は直近14日ぶんしか残らない。それより前の日は台帳 days/ から読む（読まないと、いちばん古い日が毎日1日ずつ落ちて推移・初めて・自己最高が狂う）
+const sourceDays = daysIn(`${DATA}/archive`, /^(\d{4}-\d{2}-\d{2})\.json\.gz$/);
+const archiveDays = [...new Set([...sourceDays, ...daysIn(`${STORE}/days`, /^(\d{4}-\d{2}-\d{2})\.json$/).filter((day) => day <= sourceDays.at(-1))])].sort();
+if (!sourceDays.length) throw new Error('data/archive に記録がない');
 const latestDay = archiveDays.at(-1);
 const meta = readJson(`${STORE}/works.json`, {}); // ページを作る作品の、最後に見えたときの作品情報（FANZA から消えてもページを残すため）
 let latestArchive;
@@ -92,7 +95,7 @@ for (const cid of Object.keys(pages)) {
   if (work) meta[cid] = { ...Object.fromEntries(KEEP_FIELDS.filter((key) => key in work).map((key) => [key, work[key]])), seen: latestDay };
   else if (!meta[cid]) {
     // 古い日の記録から探す（初回だけ）
-    for (const day of [...archiveDays].reverse()) {
+    for (const day of [...sourceDays].reverse()) {
       const hit = loadArchive(day).find((item) => item.cid === cid);
       if (hit) { meta[cid] = { ...Object.fromEntries(KEEP_FIELDS.filter((key) => key in hit).map((key) => [key, hit[key]])), seen: day }; break; }
     }
@@ -879,7 +882,7 @@ const actressFacts = {};
           if (!hero) continue;
           // 女優としての自己最高だけ出す（別の作品でもっと上に入ったことがある人は外す）
           const past = (actressFacts[hero.id]?.daily ?? []).slice(0, n).map((x) => x?.best).filter(Boolean);
-          if (!past.length || ev.rank >= Math.min(...past)) continue;
+          if (!past.length || Math.min(...past) - ev.rank < 3) continue; // 3つ以上あがったときだけ（9位→8位のような小さい更新は出さない）
           const pastBest = Math.min(...past);
           const segs = [[`${hero.name}、`, 'w'], ['出演作が自己最高の', 'w'], [`総合${ev.rank}位`, 'y']];
           const lead = `${hero.name}の作品が、${mdJ(day)}の総合番付で${ev.rank}位に入り、出演作の最高順位を更新した。`;
