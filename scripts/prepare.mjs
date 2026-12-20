@@ -704,7 +704,7 @@ const actressFacts = {};
         const others = top3.filter((r) => r.cid !== cid);
         if (rank <= 3 && others.length === 2 && others.every((r) => r.named)) facts.push(`同じ日は${others[0].rank}位が${others[0].name.replace(' ほか', '')}、${others[1].rank}位が${others[1].name.replace(' ほか', '')}。`);
         const mine = counts.get(hero.id);
-        if (mine && mine.n >= 2) facts.push(`同じ日、${name}の出演作は100位以内に${mine.n}作品ある。`);
+        if (mine && mine.n >= 2) facts.push(`${name}の出演作は、この日の100位以内に${mine.n}作品ある。`);
         const cmp = day === rankDays.at(-1) ? stats[cid]?.compare?.date : null;
         if (cmp && cmp.rank === 1 && cmp.n >= 20) facts.push(`発売日が同じ${num(cmp.n)}作品の中では1位。`);
         pool.push({

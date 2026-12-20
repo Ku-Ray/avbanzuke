@@ -382,7 +382,13 @@ def wrap(d, text, font, width):
         elif d.tw(cur + ch, font) > width:
             # 句読点・閉じかっこは行頭に置かない：前の字（と続く句読点）ごと次の行へ送る
             keep = ''
-            if ch in '、。）」':
+            if ch.isdigit() or ch == ',':
+                # 数字の途中では折り返さない（「1／00位」にしない）：続いている数字ごと次の行へ
+                while cur and (cur[-1].isdigit() or cur[-1] == ','):
+                    keep, cur = cur[-1] + keep, cur[:-1]
+                if not cur:
+                    cur, keep = keep, ''
+            elif ch in '、。）」':
                 while cur and cur[-1] in '、。）」':
                     keep, cur = cur[-1] + keep, cur[:-1]
                 if cur:
@@ -473,7 +479,12 @@ def article(it):
         t = f"{p['pos']:,}位"
         # 最後の点の順位。線が上から来るとき（順位が下がった日）は点の下に書く
         down = len(pts) > 1 and pts[-2][1] < py - 4
-        d.text((px - 16 - d.tw(t, (30, 900)), py + 8 if down else max(by0 + 38, py - 22)), t, (30, 900), fill=ARED)
+        lw = d.tw(t, (30, 900))
+        if len(pts) > 1 and pts[-2][0] > px - 28 - lw and abs(pts[-2][1] - py) < 44:
+            # 1つ前の点がすぐ横にあるとき（2位→1位など）は、線に重ならないよう点の上に書く
+            d.text((px + 12 - lw, max(by0 + 4, py - 54)), t, (30, 900), fill=ARED)
+        else:
+            d.text((px - 16 - lw, py + 8 if down else max(by0 + 38, py - 22)), t, (30, 900), fill=ARED)
         if len(pts) > 1:
             qx, qy, q = pts[-2]
             if q['pos'] / max(1, p['pos']) >= 3:
