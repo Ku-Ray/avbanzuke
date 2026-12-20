@@ -606,12 +606,17 @@ const actressFacts = {};
     };
     const seriesOf = (cid, day) => rankDays.slice(0, rankDays.indexOf(day) + 1).slice(-9).map((d) => ({ day: d, pos: days[d].sogoPos[cid] ?? null }));
     // 文：見出し＋書き出し＋事実を、字数（全角140字相当＝280）に入るところまで足す
-    const postText = (tag, head, lead, facts, name, tail = '') => {
+    // 投稿の文（12-20 改）：見出し → 1段落目＝書き出し＋順位の動き → 2段落目＝締めの一文（その出来事の位置づけ）→ 入るだけの追加の事実
+    // 同じ数字を言い直すだけの文（「全◯作品の中での◯位となった」）は入れない。字数（全角140字相当＝280）を超えるなら後ろから落とす
+    const postText = (tag, head, paras, extras, name, tail = '') => {
       const end = `${tail ? `\n\n${tail}` : ''}\n\n#${name.replace(/[\s・]/g, '')}`;
-      let body = lead;
-      for (const fact of facts) { if (weight(`【${tag}】${head}\n\n${body}${fact}${end}`) > 280) break; body += fact; }
-      return `【${tag}】${head}\n\n${body}${end}`;
+      const make = (list) => `【${tag}】${head}\n\n${list.filter(Boolean).join('\n\n')}${end}`;
+      let list = paras.filter(Boolean);
+      while (list.length > 1 && weight(make(list)) > 280) list = list.slice(0, -1);
+      for (const fact of extras) { const next = [...list.slice(0, -1), list.at(-1) + fact]; if (list.length < 2 || weight(make(next)) > 280) break; list = next; }
+      return make(list);
     };
+    const approx = (n) => { const sen = Math.round(n / 1000); return `約${Math.floor(sen / 10)}万${sen % 10 ? `${sen % 10}千` : ''}`; };
     // 画像の本文：書き出し＋事実2つまでを1段落、残り2つまでを2段落目（全体で150字くらいまで）
     const imageBody = (lead, facts) => {
       const paras = [lead, ''];
@@ -653,6 +658,9 @@ const actressFacts = {};
           ['発売', age < 0 ? `${mdJ(date)}（発売前）` : age === 0 ? `${mdJ(date)}（発売日）` : age <= 60 ? `${mdJ(date)}（${age}日目）` : `${Number(date.slice(0, 4))}年${Number(date.slice(5, 7))}月（${monthsBetween(date, day)}か月前）`],
         ];
       };
+      const prevTopCid = days[prevDay].depts.sogo[0];
+      const prevTopCast = (meta[prevTopCid]?.actresses ?? []).filter((a) => !joyuBlock.has(String(a.id)));
+      const prevTopName = prevTopCast.length >= 1 && prevTopCast.length <= JOYU_CAST_MAX ? `${clean(prevTopCast[0].name)}${prevTopCast.length > 1 ? 'ほか' : ''}` : null;
       const byCid = new Map();
       for (const ev of eventsByDay[day]) if (ev.kind !== 'stay' && ev.kind !== 'streak') byCid.set(ev.cid, [...(byCid.get(ev.cid) ?? []), ev]);
       const pool = [];
@@ -673,7 +681,11 @@ const actressFacts = {};
         else continue;
         const name = hero.name;
         const months = monthsBetween(date, day);
-        let tag, segs, lead;
+        let tag, segs, lead, punch;
+        const all = approx(total);
+        const jr = joyuRow(hero.id);
+        const joyuLine = jr && jr.rank <= 10 ? `${name}は週間の女優番付でも${jr.rank}位（${jr.side}${jr.grade}）。` : '';
+        const above = days[day].depts.sogo.slice(0, rank - 1).map((c) => { const cast = (meta[c]?.actresses ?? []).filter((a) => !joyuBlock.has(String(a.id))); return cast.length === 1 ? clean(cast[0].name) : null; });
         if (angle === 'rookie') {
           const own = isDebutWork(cid);
           const career = since < 0 ? '発売前のデビュー作' : own ? 'デビュー作' : since < 25 ? `デビュー${since}日` : monthsBetween(deb, day) >= 12 ? 'デビュー1年' : `デビュー${monthsBetween(deb, day)}か月`;
@@ -682,18 +694,25 @@ const actressFacts = {};
           lead = since < 0 ? `新人・${name}のデビュー作が、発売前の予約の段階で${mdJ(day)}の総合番付の${rank}位に入った。`
             : own ? `${Number(deb.slice(5, 7))}月にデビューした${name}のデビュー作が、${mdJ(day)}の総合番付で${rank}位に入った。`
             : `${Number(deb.slice(5, 7))}月にデビューした${since <= 120 ? 'ばかりの' : '新人・'}${name}の作品が、${mdJ(day)}の総合番付で${rank}位に入った。`;
+          const who = own || since < 0 ? '新人のデビュー作' : `${career}の新人`;
+          punch = rank === 1 ? `${all}作品の頂点に、${who}が立った。`
+            : rank <= 3 && above.every(Boolean) ? `上にいるのは${above.join('と')}だけ。${all}作品の中で、${who}がそのすぐ後ろに入った。`
+            : `${all}作品の中で、${who}が${rank}位。`;
         } else if (angle === 'old') {
           tag = '話題';
           segs = [[`${name}、`, 'w'], [`発売${months}か月の旧作`, 'y'], ['が', 'w'], [`総合${rank}位`, 'y']];
           lead = `${name}の${months}か月前に発売された作品が、${mdJ(day)}の総合番付で${rank}位に${rank === 1 ? '立った' : '入った'}。`;
+          punch = `発売は${date.slice(0, 4) === day.slice(0, 4) ? '今年' : '去年の'}${Number(date.slice(5, 7))}月。${rank === 1 ? `${all}作品の頂点に、${months}か月前の作品が立った。` : `新作が並ぶ${all}作品の中で、${months}か月前の作品が${rank}位に入った。`}`;
         } else if (angle === 'top') {
           tag = prev && prev > 100 ? '衝撃' : '首位交代';
           segs = prev && prev > 10 ? [[`${name}、`, 'w'], [`${num(prev)}位`, 'y'], ['から一気に', 'w'], ['総合1位', 'y']] : [[`${name}の作品が`, 'w'], ['総合1位', 'y'], ['に', 'w']];
           lead = `${name}の作品が、${mdJ(day)}の総合番付で1位に立った。`;
+          punch = prev && prev <= 10 ? `${prevTopName && prevTopCid !== cid && prevTopName !== name ? `${before}まで1位だった${prevTopName}の作品と入れ替わった。` : ''}${joyuLine}` : `${all}作品の頂点に、${before === '前の日' ? '1日で' : '一気に'}立った。`;
         } else {
           tag = '急浮上';
           segs = [[`${name}、`, 'w'], [`${num(prev)}位`, 'y'], ['から', 'w'], [`総合${rank}位`, 'y']];
           lead = `${name}の作品が、${mdJ(day)}の総合番付で${rank}位に上がった。`;
+          punch = `${all}作品の中で、${before === '前の日' ? '1日で' : '一気に'}上位10に入った。`;
         }
         const facts = [];
         if (prev) facts.push(`${before}は${num(prev)}位。`);
@@ -713,7 +732,10 @@ const actressFacts = {};
           kicker: prev && prev - rank >= 2 ? `${before === '前の日' ? '1日で' : ''}${num(prev - rank)}作品を抜く` : '',
           body: imageBody(lead, facts), rows: rowsOf(hero, cid), hero: { name, image: hero.image, badge: rank },
           chartTitle: '総合順位の推移', series: seriesOf(cid, day),
-          text: postText(tag, segs.map((s) => s[0]).join(''), lead, facts.filter((f) => !/^同じ日は/.test(f)), name),
+          text: postText(tag, segs.map((s) => s[0]).join(''), [
+            `${lead}${prev ? `${before}は${num(prev)}位${prev - rank >= 30 ? `で、${before === '前の日' ? '1日で' : ''}${num(prev - rank)}作品を抜いた` : ''}。` : kinds.has('first') ? '100位以内に入るのは、この作品では初めて。' : ''}`,
+            punch,
+          ], [...(mine && mine.n >= 2 ? [`出演作は100位以内に${mine.n}作品ある。`] : []), ...(cmp && cmp.rank === 1 && cmp.n >= 20 ? [`発売日が同じ${num(cmp.n)}作品の中でも1位。`] : [])].filter(Boolean), name),
         });
       }
       // 1人で上位を独占：100位以内の出演作がいちばん多い人（3作品以上・前の記録より増えた日だけ）
@@ -729,7 +751,7 @@ const actressFacts = {};
           sub: [['100位以内 ', 'k'], [`${was}作品`, 'm'], [' → ', 'k'], [`${c.n}作品`, 'm']], kicker: `最高は${c.best}位`,
           body: imageBody(lead, facts), rows: rowsOf({ id, name: c.name }, c.cid).map((row, i) => (i === 2 ? ['最高の作品', codeOf(c.cid)] : row)), hero: { name: c.name, image: okPhoto(id), badge: c.best },
           chartTitle: '最高の作品の順位', series: seriesOf(c.cid, day),
-          text: postText('独占', segs.map((s) => s[0]).join(''), lead, facts, c.name),
+          text: postText('独占', segs.map((s) => s[0]).join(''), [`${lead}${before}は${was}作品。`, `100位以内に${c.n}作品は、この日いちばん多い。最高は${c.best}位${joyuRow(id) && joyuRow(id).rank <= 10 ? `で、週間の女優番付は${joyuRow(id).rank}位（${joyuRow(id).side}${joyuRow(id).grade}）` : ''}。`], [], c.name),
         });
       }
       // 強い順。ただし同じ切り口が続かないよう、まず切り口ごとに1本ずつ選び、足りなければ残りから足す
@@ -764,7 +786,7 @@ const actressFacts = {};
         rows: [['地位', `${r1.side}${r1.grade}`], ['点数', `${num(r1.points)}点`], ['100位以内', `${r1.works}作品`], ['最高順位', `総合${r1.best}位`]],
         topLabel: '女優番付の上位3', topNote: '100位まではサイトの週間番付に', top3: [r1, r2, r3].map((r) => ({ rank: r.rank, name: clean(r.name), image: okPhoto(String(r.id)) })),
         chartTitle: '出演作の最高順位', series: chart.days.map((d) => ({ day: d, pos: daily[rankDays.indexOf(d)]?.best ?? null })),
-        text: postText('発表', segs.map((s) => s[0]).join(''), lead, facts.slice(0, 2), name, `100位までと地位の決め方はこちら（AV番付調べ）\n${page}`), link: page, withLink: true,
+        text: postText('発表', segs.map((s) => s[0]).join(''), [`${lead}${facts[0]}`, facts[1]], [], name, `100位までと地位の決め方はこちら（AV番付調べ）\n${page}`), link: page, withLink: true,
       });
     }
   }
