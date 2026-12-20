@@ -2,6 +2,7 @@
 import { RISE_MIN, STREAK_MIN } from '../lib/badges';
 // 番付の決め方：集計の方法・元データ・非公式であること（scripts/prepare.mjs と同じ内容。式を変えたらここも変える）
 import Base from '../layouts/Base.astro';
+import GradeGuide from '../components/GradeGuide.astro';
 import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, POINT_DEPTH, rankDays, skippedDays, jpDate, mdJp, totals, latestDay } from '../lib/model';
 ---
 <Base title="番付の決め方｜元データと集計の方法" description="AV番付の番付の決め方。元データはFANZAの作品の人気順で、毎日記録した並びを総合・予約・新作・企画・素人・VRの5部門に分けて番付にしています。週間番付の点数の式、初登場・最高位・在位週数の数え方。" crumbs={[{ name: '番付の決め方' }]} pageType="入口ほか">
@@ -41,10 +42,11 @@ import { DEPTS, DEPT_NAME, DEPT_NOTE, DEPTH, POINT_DEPTH, rankDays, skippedDays,
       <li>週間番付と同じ週（月曜〜日曜）で数え、同じ月曜に発表します。<b>発表した週の番付は後から変えません。</b></li>
       <li>点数＝その週に記録した日ごとの総合番付（{POINT_DEPTH}位まで）に入った出演作の点（<code>{POINT_DEPTH + 1} − 順位</code>）を、女優ごとに足したもの。FANZA に出演者として記載のある女優だけ。<b>出演者が3人までの作品</b>だけ数え、共演作は出演者みんなに同じ点です。</li>
       <li>点数の多い順に100位まで。同じ点数のときは、出演作の最高位が上 → 番付に入った日が多い順。</li>
-      <li><b>地位</b>：横綱・大関を除いた女優を週の順位の順に、関脇2人・小結2人・前頭（1枚目から）とします。同じ地位の2人は順位が上のほうが東です。</li>
-      <li><b>大関</b>：3週続けて10位以内で昇進。大関が10位の外になると次の週は「カド番」、2週続けて10位の外で陥落します。<b>横綱</b>：大関として2週続けて1位で昇進。横綱は陥落しません。記録が3週分たまる週から大関が出ます。</li>
       <li>売上や人気の公式な順位ではなく、FANZA の人気順の記録から数えた順位です。名前を外してほしい場合は<a href="/contact">削除・訂正の依頼</a>から。</li>
     </ul>
+
+    <h3 id="chii">地位（横綱・大関・関脇・小結・前頭）の決め方</h3>
+    <GradeGuide />
 
     <h2 id="dekigoto">出来事（年表と番付ニュース）</h2>
     <ul>

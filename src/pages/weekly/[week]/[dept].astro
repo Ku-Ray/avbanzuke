@@ -33,6 +33,7 @@ const joyu = weeklyJoyu[id];
 const weekNews = week.days.map((day) => ({ day, items: news[day] ?? [] })).filter((x) => x.items.length);
 const joyuNotes = joyu ? joyu.rows.filter((r) => r.note) : [];
 const fullDays = raw.filter((r) => r.days === week.days.length).length;
+import GradeGuide from '../../../components/GradeGuide.astro';
 ---
 <Base title={`AV 人気ランキング 週間（${DEPT_NAME[dept]}）｜${weekLabel(week)}の週間番付`} description={`${weekLabel(week)}の週間${DEPT_NAME[dept]}番付（${DEPT_NOTE[dept]}）。7日間のFANZA人気順を点数にして足し上げた100位まで。1位は${top?.code}。先週の順位・在位週数・最高位つき。`} crumbs={[{ name: '週間番付', path: '/weekly' }, { name: `${weekLabel(week)} ${DEPT_NAME[dept]}` }]} pageType="週間">
   <h1>週間{DEPT_NAME[dept]}番付｜{weekLabel(week)}</h1>
@@ -71,7 +72,8 @@ const fullDays = raw.filter((r) => r.days === week.days.length).length;
   {dept === 'sogo' && joyu && (
     <section class="section" id="joyu">
       <h2>女優番付｜{weekLabel(week)}<small>{joyu.rows.length}位まで・点数のあった女優は{joyu.people}人</small></h2>
-      <p class="lead">この週の総合番付（100位まで）に入った出演作の点数を、女優ごとに足した順位です。1位＝100点〜100位＝1点を記録した{week.days.length}日分。出演者が3人までの作品だけ数え、共演作は出演者みんなに同じ点。地位は、週の順位の順に関脇・小結・前頭（東が上）。大関は3週続けて10位以内で昇進します（<a href="/method#joyu">決め方</a>）。</p>
+      <p class="lead">この週の総合番付（100位まで）に入った出演作の点数を、女優ごとに足した順位です。1位＝100点〜100位＝1点を記録した{week.days.length}日分。出演者が3人までの作品だけ数え、共演作は出演者みんなに同じ点。順位と地位は別で、地位は下の表のとおりに決めています（<a href="/method#joyu">決め方</a>）。</p>
+      <GradeGuide noTitles={!joyu.rows.some((r) => /横綱|大関/.test(gradeLabel(r)))} />
       {joyuNotes.length > 0 && <ul class="moves-list">{joyuNotes.map((r) => <li><b>{r.note}</b>：{r.name}（{r.rank}位）</li>)}</ul>}
       <div class="table-scroll">
         <table class="rank-table joyu-week">

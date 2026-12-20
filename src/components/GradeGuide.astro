@@ -1,0 +1,26 @@
+---
+// 女優番付の地位の決め方（表）。/method と女優番付のページで同じものを出す。基準を変えたら scripts/prepare.mjs（OZEKI_TOP・OZEKI_WEEKS）とここを一緒に直す
+const { noTitles = false } = Astro.props;
+const rows = [
+  ['横綱', '大関になったあと、2週続けて1位', '落ちません'],
+  ['大関', '3週続けて10位以内', '10位の外が2週続くと陥落（1回目は「カド番」）'],
+  ['関脇', '横綱・大関を除いた中で、その週の上から2人', '毎週の順位で入れ替わります'],
+  ['小結', '同じく、その次の2人', '毎週の順位で入れ替わります'],
+  ['前頭', '同じく、その次から2人ずつ1枚目・2枚目…', '毎週の順位で入れ替わります'],
+];
+---
+<div class="grade-guide">
+  <table class="dept-table">
+    <thead><tr><th>地位</th><th>なる条件</th><th>下がるとき</th></tr></thead>
+    <tbody>
+      {rows.map(([g, a, b]) => <tr><td><b>{g}</b></td><td>{a}</td><td>{b}</td></tr>)}
+    </tbody>
+  </table>
+  <p class="note">順位は毎週の点数で決まり、地位は何週も続けた成績で決まります。そのため、週間1位でも横綱・大関とは限りません。同じ地位の2人は、順位が上のほうが東です。</p>
+  {noTitles && <p class="note"><b>この週は横綱・大関がまだいません。</b>大関は3週続けて10位以内で決まるため、記録が3週分たまる週から出ます。それまでは週間1位と2位が関脇です。</p>}
+</div>
+<style>
+  .grade-guide { margin: 0 0 18px; }
+  .grade-guide .dept-table th, .grade-guide .dept-table td { text-align: left; white-space: normal; }
+  .grade-guide .dept-table td:first-child { white-space: nowrap; }
+</style>
