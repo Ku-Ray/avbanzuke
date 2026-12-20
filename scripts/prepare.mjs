@@ -462,6 +462,27 @@ const actressFacts = {};
     if (ev.kind === 'rise') return `${num(ev.prev)}位 → 総合 ${ev.rank}位`;
     return `総合番付に ${ev.n}日`;
   };
+  // 投稿の文（12-20）：1行目＝【何が起きたか】＋だれの何、2行目＝数字の動き、3行目＝画像に無い事実（発売日）。題名・ねだる文・リンクは入れない
+  const whoOf = (cid) => [castNames(cid).join('・'), codeOf(cid)].filter(Boolean).join(' ');
+  const releaseOf = (cid, day) => {
+    const date = (meta[cid]?.date ?? '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+    const gap = Math.round((Date.parse(day) - Date.parse(date)) / 86400000);
+    if (gap < 0) return `発売は${md(date)}。予約の段階での順位です。`;
+    if (gap === 0) return '今日が発売日です。';
+    if (gap <= 60) return `発売から${gap}日目。`;
+    return `発売は${Number(date.slice(0, 4))}年${Number(date.slice(5, 7))}月。`;
+  };
+  const postOf = (ev, day) => {
+    const who = whoOf(ev.cid);
+    const body = ev.kind === 'top' ? [`【総合1位】${who}`, ev.prev ? `前の記録日の${num(ev.prev)}位から、一気に1位へ。` : '総合番付の1位に立ちました。']
+      : ev.kind === 'streak' ? [`【${ev.n}日連続1位】${who}`, `総合番付の1位を${ev.n}日続けて守っています。`]
+      : ev.kind === 'first' ? [`【初の番付入り】${who}`, `総合${ev.rank}位で初めて番付に入りました。${ev.prev ? `前の記録日は${num(ev.prev)}位。` : ''}`]
+      : ev.kind === 'best' ? [`【自己最高位】${who}`, `総合${ev.rank}位。これまでの最高${ev.was}位を塗り替えました。`]
+      : ev.kind === 'rise' ? [`【急上昇】${who}`, `${num(ev.prev)}位から総合${ev.rank}位へ、${num(ev.prev - ev.rank)}位アップ。`]
+      : [`【番付入り${ev.n}日】${who}`, `総合番付（100位まで）に入って${ev.n}日になりました。`];
+    return `${body[0]}\n${body[1]}${releaseOf(ev.cid, day)}\n\n${md(day)}の総合番付・全${num(days[day].total)}作品の中の順位（AV番付調べ）`;
+  };
   const profiles = readJson(`${DATA}/actresses.json`, { actresses: {} }).actresses ?? {};
   const photoOf = (id) => profiles[id]?.image ?? null;
   // 作品の出演者（3人まで）の写真。出演者名の無い作品（企画）は写真なし
@@ -473,7 +494,7 @@ const actressFacts = {};
       items.push({
         type: 'news', file: `news/${day}-${index + 1}.png`, day, order: index + 1, tag: ev.tag, names: castNames(ev.cid), images: photosOf(ev.cid), code: codeOf(ev.cid), line: lineOf(ev),
         head: `${jp(day)}　総合番付${(meta[ev.cid]?.date ?? '') > day ? '　発売前の作品' : ''}`,
-        text: `${ev.text}\n\n${md(day)}の総合番付・AV番付調べ`, link,
+        text: postOf(ev, day), link,
       });
     });
   }
@@ -485,10 +506,10 @@ const actressFacts = {};
       const prev = prevPos[cid] ?? null;
       return { rank: index + 1, image: photosOf(cid)[0] ?? null, who: [castNames(cid).join('・'), codeOf(cid)].filter(Boolean).join('　'), move: prev === null ? '初' : prev === index + 1 ? '変わらず' : `前回 ${num(prev)}位` , up: prev === null || prev > index + 1 };
     });
-    const lead = news[day]?.[0]?.text;
+    const outside = days[day].depts.sogo.slice(0, 10).filter((cid) => (prevPos[cid] ?? 9999) > 100).length;
     items.push({
       type: 'daily', file: `daily/${day}.png`, day, head: `${jp(day)}　総合番付 上位10`, rows,
-      text: `${md(day)}の総合番付 上位10\n\n${rows.slice(0, 3).map((r) => `${r.rank}位 ${r.who.replace('　', ' ')}`).join('\n')}\n\n4位からは画像に。${lead ? `${lead}。` : ''}AV番付調べ`, link: `${ORIGIN}/banzuke/sogo`,
+      text: `【${md(day)}の番付】総合1位は ${rows[0].who.replace('　', ' ')}\n\n${rows.slice(1, 3).map((r) => `${r.rank}位 ${r.who.replace('　', ' ')}`).join('\n')}\n\n${outside ? `上位10のうち${outside}作が、前の記録日は100位の外でした。` : '上位10は前の記録日も100位以内の顔ぶれです。'}4位からは画像で。\n全${num(days[day].total)}作品の中の順位（AV番付調べ）`, link: `${ORIGIN}/banzuke/sogo`,
     });
   });
   const joyuIds = Object.keys(weeklyJoyu).sort();
@@ -504,7 +525,7 @@ const actressFacts = {};
     const page = `${ORIGIN}/weekly/${jid}/sogo`;
     items.push({
       type: 'table', file: `joyu/${jid}.png`, week: jid, head, rows: chart.rows.slice(0, 10).map((r) => ({ name: r.name, image: photoOf(r.id), grade: r.grade.replace(/\d+枚目$/, ''), side: r.side, rank: r.rank, points: r.points })),
-      text: `女優番付 ${range} の週\n\n${chart.rows.slice(0, 4).map((r) => `${r.side}${r.grade} ${r.name}`).join('\n')}\n\n5位からは画像に。100位までと決め方はこちら（AV番付調べ）\n${page}#joyu`, link: `${page}#joyu`, withLink: true,
+      text: `【女優番付】${range}の週\n\n${chart.rows.slice(0, 3).map((r) => `${r.rank}位 ${r.name}（${r.side}${r.grade.replace(/\d+枚目$/, '')}・${num(r.points)}点）`).join('\n')}\n\n${chart.rows.some((r) => /横綱|大関/.test(r.grade)) ? '' : '横綱・大関は何週も続けた成績で決まるため、まだ空位です。'}100位までと地位の決め方はこちら（AV番付調べ）\n${page}#joyu`, link: `${page}#joyu`, withLink: true,
     });
     for (const r of chart.rows) {
       const stamp = r.note === '横綱昇進' || r.note === '大関昇進' ? r.note : firstWeek ? '番付入り' : r.isNew ? '初の番付' : r.reentry ? '返り咲き' : r.rank < (priorBest.get(r.id) ?? 999) ? '自己最高' : '番付入り';
@@ -512,7 +533,7 @@ const actressFacts = {};
       items.push({
         type: 'joyu', file: `joyu/${jid}-${r.id}.png`, week: jid, id: r.id, head, name: r.name, image: photoOf(r.id), grade: `${r.side} ${r.grade}${r.kadoban ? '（カド番）' : ''}`, stamp, good: stamp !== '番付入り',
         main: `週間 ${r.rank}位　${num(r.points)}点`, sub: `総合100位以内に ${r.works}作品・最高${r.best}位・${chart.days.length}日のうち${r.days}日 番付入り`,
-        text: `${r.name}さん ${r.side}${r.grade}${stamp !== '番付入り' ? `（${stamp}）` : ''}\n週間${r.rank}位・${num(r.points)}点\n\n女優番付 ${range} の週・AV番付調べ`, link,
+        text: `${{ 横綱昇進: `【横綱昇進】${r.name}さん`, 大関昇進: `【大関昇進】${r.name}さん`, 初の番付: `【初の番付入り】${r.name}さん`, 返り咲き: `【返り咲き】${r.name}さん`, 自己最高: `【自己最高】${r.name}さん` }[stamp] ?? `【女優番付】${r.name}さん`}\n${r.side}${r.grade}・週間${r.rank}位（${num(r.points)}点）。総合100位以内に${r.works}作品、最高は${r.best}位でした。\n\n${range}の週の女優番付（AV番付調べ）`, link,
       });
     }
   }
