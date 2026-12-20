@@ -4,13 +4,14 @@
 //   evening（18:10）＝番付ニュースの1本目（総合1位・連続1位・初の番付入り・自己最高位のときだけ）。月曜は今日の番付 上位10
 //   night（火〜金 21:00）＝女優の番付カード（印のあるものを順位の順に、火=1人目・水=2人目…）
 // 同じものを2回出さないための決まり：その日の記録（day が今日）のものだけ出す・番付表は前の日曜で終わった週のものだけ
-// 鍵（環境変数）：X_API_KEY / X_API_SECRET / X_ACCESS_TOKEN / X_ACCESS_SECRET。無いときは出す内容を表示するだけ
+// 鍵（環境変数）：X_CLIENT_ID / X_CLIENT_SECRET（OAuth 2.0）と CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID。無いときは出す内容を表示するだけ
+// 更新用のトークンは使うたびに新しいものに替わるので、KV（x:refresh）に置いて毎回入れ替える
 // 返信・引用・メンション・いいねはしない（元の投稿だけ）
-import { createHmac, randomBytes } from 'node:crypto';
 
 const ORIGIN = 'https://avbanzuke.com';
 const slot = process.argv[2];
-const keys = ['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET'].map((k) => process.env[k] ?? '');
+const keys = ['X_CLIENT_ID', 'X_CLIENT_SECRET', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'].map((k) => process.env[k] ?? '');
+const KV = '69e2014fe9e9494684f163a64507a49d'; // wrangler.jsonc の REQUESTS と同じ保管庫
 const dry = process.argv.includes('--dry') || keys.some((k) => !k);
 
 const jst = new Date(Date.now() + 9 * 3600 * 1000);
@@ -57,17 +58,27 @@ const pick = (items) => {
   throw new Error('noon / evening / night のどれかを指定');
 };
 
-// OAuth 1.0a（HMAC-SHA1）。JSON・multipart の本文は署名に入れない
-const enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-const auth = (method, url) => {
-  const [key, secret, token, tokenSecret] = keys;
-  const p = { oauth_consumer_key: key, oauth_nonce: randomBytes(16).toString('hex'), oauth_signature_method: 'HMAC-SHA1', oauth_timestamp: String(Math.floor(Date.now() / 1000)), oauth_token: token, oauth_version: '1.0' };
-  const base = [method, enc(url), enc(Object.keys(p).sort().map((k) => `${enc(k)}=${enc(p[k])}`).join('&'))].join('&');
-  p.oauth_signature = createHmac('sha1', `${enc(secret)}&${enc(tokenSecret)}`).update(base).digest('base64');
-  return `OAuth ${Object.keys(p).sort().map((k) => `${enc(k)}="${enc(p[k])}"`).join(', ')}`;
+// OAuth 2.0：KV の更新用トークンで新しいアクセストークンをもらい、返ってきた新しい更新用トークンをすぐ KV に戻す
+const kvUrl = `https://api.cloudflare.com/client/v4/accounts/${keys[3]}/storage/kv/namespaces/${KV}/values/${encodeURIComponent('x:refresh')}`;
+const kvHead = { Authorization: `Bearer ${keys[2]}` };
+const accessToken = async () => {
+  const got = await fetch(kvUrl, { headers: kvHead });
+  if (!got.ok) throw new Error(`更新用トークンが KV に無い ${got.status}`);
+  const res = await fetch('https://api.x.com/2/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: `Basic ${Buffer.from(`${keys[0]}:${keys[1]}`).toString('base64')}` },
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: (await got.text()).trim(), client_id: keys[0] }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.access_token || !body.refresh_token) throw new Error(`トークンの更新に失敗 ${res.status} ${JSON.stringify({ error: body.error, error_description: body.error_description })}`);
+  const put = await fetch(kvUrl, { method: 'PUT', headers: kvHead, body: body.refresh_token });
+  if (!put.ok) throw new Error(`新しい更新用トークンを KV に戻せない ${put.status}（このままだと次回から投稿できない）`);
+  console.log(`post-x: トークンを更新（権限 ${body.scope}）`);
+  return body.access_token;
 };
+let bearer;
 const call = async (url, init) => {
-  const res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: auth('POST', url) } });
+  const res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${bearer}` } });
   const body = await res.text();
   if (!res.ok) throw new Error(`${new URL(url).pathname} ${res.status} ${body.slice(0, 400)}`);
   return JSON.parse(body);
@@ -80,6 +91,7 @@ const text = trim(item.text);
 console.log(`post-x: ${slot} ${today} ${item.type} ${item.file}（字数 ${weight(text)}/280）\n${text}`);
 if (dry) { console.log('post-x: 鍵が無い（または --dry）ので投稿しない'); process.exit(0); }
 
+bearer = await accessToken();
 const image = await fetch(`${ORIGIN}/cards/${item.file}`);
 if (!image.ok) throw new Error(`画像が取れない ${item.file} ${image.status}`);
 const form = new FormData();
