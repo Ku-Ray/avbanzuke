@@ -920,6 +920,9 @@ const actressFacts = {};
       const genreOf = (x) => (meta[x.cid]?.genres ?? []).map((g) => g.name).join(' ');
       const MATURE = /人妻|主婦|熟女|四十路|五十路|六十路|おばさん|義母|母親|ぽっちゃり/, CUTE = /美少女|アイドル|芸能人|清楚|美乳|スレンダー/;
       for (const x of pool) if (CUTE.test(genreOf(x))) x.score += 25;
+      // 芸能人・アイドル出身はいちばん引きが強い（12-21 Ray「あと芸能人ね」）：ジャンル「アイドル・芸能人」か題に元芸能人・元アイドル・グラドルの作品を大きく上に
+      const CELEB = (x) => { const t = meta[x.cid]?.title ?? ''; return /元芸能人|芸能人/.test(t) ? '元芸能人' : /元アイドル|現役アイドル|元地下アイドル/.test(t) ? '元アイドル' : /グラドル|グラビアアイドル/.test(t) ? '元グラドル' : /アイドル・芸能人/.test(genreOf(x)) ? 'celeb' : ''; };
+      for (const x of pool) { const c = CELEB(x); if (c) { x.score += 80; if (c !== 'celeb') x.text = x.text.replace(/^【[^】]*】/, `【${c}】`); } }
       const cand = pool.filter((x) => (!recent.has(x.actress) || x.angle === 'top' || x.angle === 'streak') && !MATURE.test(genreOf(x))).sort((a, b) => b.score - a.score);
       console.log(`prepare: 記事型の候補 ${day} ${[...new Set(pool.map((x) => x.angle))].map((a) => `${a} ${pool.filter((x) => x.angle === a).length}`).join('・') || 'なし'}`);
       const picked = [];
