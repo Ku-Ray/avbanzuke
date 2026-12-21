@@ -513,7 +513,7 @@ def a_chart(d, it, bx0, by0, bx1, by1):
 
 
 def article(it):
-    # 配置は3つ：photo-left（顔が左・下に上位3とグラフ）／photo-right（顔が右・グラフを横いっぱい）／lineup（5人を横に並べる）
+    # 配置は3つ：photo-left（顔が左）／photo-right（顔が右）＝どちらも主役1人・グラフを横いっぱい／lineup（5人を横に並べる・週間女優番付だけ）
     global ARED, PINK
     ARED, PINK = THEMES.get(it.get('theme') or 'red', THEMES['red'])
     _im = Image.new('RGB', (W * S, H * S), WHITE)
@@ -554,15 +554,7 @@ def article(it):
         a_rows(d, it, 36, 524, 396)
         x0, right = 424, W - 36
         a_text(d, it, x0, right)
-        d.rectangle([x0, 430, x0 + 300, 464], fill=BLACK)
-        f, s = afit(d, it['topLabel'], 20, 280, 900)
-        d.text((x0 + 12, 433), it['topLabel'], f, fill=YEL)
-        for i, r in enumerate(it['top3'][:3]):
-            me = r['name'] == hero['name']
-            person(_im, d, r.get('image'), x0 + 6 + i * 100, 482, 88, r['name'], 22, badge=r['rank'], frame=ARED if me else WHITE)
-        f, s = afit(d, it['topNote'], 18, 300, 700)
-        d.text((x0, 596), it['topNote'], f, fill=GRAY)
-        a_chart(d, it, x0 + 330, 430, right, 628)
+        a_chart(d, it, x0, 430, right, 628)  # 主役は1人（12-21）：ほかの人の顔は並べず、グラフを横いっぱいに
         d.text((x0, H - 22), SOURCE, (11, 600), fill=(150, 150, 150))
     return _im
 

@@ -779,7 +779,6 @@ const actressFacts = {};
         const ser = (dept, cid) => rankDays.slice(0, n + 1).slice(-9).map((d) => ({ day: d, pos: pos(d, dept, cid) }));
         const debs = (dept, test) => days[day].depts[dept].map((cid, i) => ({ cid, rank: i + 1, date: (meta[cid]?.date ?? '').slice(0, 10) }))
           .filter((x) => isDebutWork(x.cid) && (meta[x.cid]?.actresses ?? []).length === 1 && !joyuBlock.has(String(meta[x.cid].actresses[0].id)) && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && debut.get(String(meta[x.cid].actresses[0].id)) === x.date && test(diffDays(x.date, day)));
-        const five = (list, stat) => list.slice(0, 5).map((x, i) => ({ rank: i + 1, name: clean(meta[x.cid].actresses[0].name), image: okPhoto(String(meta[x.cid].actresses[0].id)), stat: stat(x) }));
         const mini = (list) => list.slice(0, 3).map((x, i) => ({ rank: i + 1, name: clean(meta[x.cid].actresses[0].name), image: okPhoto(String(meta[x.cid].actresses[0].id)) }));
         const maker = (cid) => meta[cid]?.maker?.name ?? '';
         const push = (o) => pool.push({ theme: 'pink', label: 'AV番付 新人ニュース', ...o });
@@ -798,7 +797,6 @@ const actressFacts = {};
             body: imageBody(lead, facts), hero: { name, image: okPhoto(id), badge: x.rank },
             rows: [['発売', `${mdJ(x.date)}（あと${left}日）`], ['メーカー', maker(x.cid)], ['デビュー作', codeOf(x.cid)], ['予約の番付', `${x.rank}位`]],
             topLabel: '発売前のデビュー作 上位3', topNote: `予約の番付に入った${pre.length}本の中の順位`, top3: mini(pre),
-            ...(k === 1 && pre.length >= 4 ? { layout: 'lineup', topLabel: '発売前のデビュー作 上位5', lineup: five(pre, (y) => `予約${y.rank}位`) } : {}),
             chartTitle: '予約の順位の推移', series: ser('yoyaku', x.cid),
             text: postText(k === 1 ? '新人1位' : '新人', segs.map((s) => s[0]).join(''), [
               `新人・${name}のデビュー作（${mdJ(x.date)}発売）\n${mdJ(day)}の予約ランキングで${x.rank}位にランクイン`,
@@ -822,7 +820,6 @@ const actressFacts = {};
               body: imageBody(lead, facts.filter(Boolean)), hero: { name, image: okPhoto(id), badge: 1 },
               rows: [['デビュー', jp(x.date)], ['メーカー', maker(x.cid)], ['デビュー作', codeOf(x.cid)], ['総合', `${x.rank}位`]],
               topLabel: 'デビュー作の上位3', topNote: `総合100位以内の${out.length}本の中の順位`, top3: mini(out),
-              ...(out.length >= 4 ? { layout: 'lineup', topLabel: 'デビュー作の上位5', lineup: five(out, (y) => `総合${y.rank}位`) } : {}),
               chartTitle: '総合順位の推移', series: ser('sogo', x.cid),
               text: postText('新人1位', segs.map((s) => s[0]).join(''), [
                 `新人・${name}のデビュー作\n${mdJ(day)}の総合番付で、デビュー作の中の1位を獲得`,
@@ -916,7 +913,7 @@ const actressFacts = {};
         });
       }
       // ---- 選ぶ：強い順。切り口ごとに1本ずつ → 足りなければ残りから（3本まで・投稿は上の2本） ----
-      // 同じ人は7日あける（総合1位を取った日だけ例外）／2本目までに新人系を1本／同じ切り口を2日続けて1本目にしない。選んだ記録は台帳 x-posted.json に残す
+      // 同じ人は7日あける（総合1位を取った日だけ例外）／新人系があれば1本目に／同じ切り口を2日続けて1本目にしない。選んだ記録は台帳 x-posted.json に残す
       const isNew = (angle) => /^(rookie|debut)/.test(angle);
       const recent = new Set(Object.entries(xLedger).filter(([d]) => d < day && diffDays(d, day) <= 7).flatMap(([, v]) => v.heroes ?? []));
       const cand = pool.filter((x) => !recent.has(x.actress) || x.angle === 'top' || x.angle === 'streak').sort((a, b) => b.score - a.score);
@@ -927,14 +924,14 @@ const actressFacts = {};
         picked.push(item);
       }
       const at = picked.findIndex((x) => isNew(x.angle));
-      if (at > 1) picked.splice(1, 0, ...picked.splice(at, 1));
+      if (at > 0) picked.unshift(...picked.splice(at, 1)); // 新人系は昼の1本目（12-21 Ray：看板は新人デビュー）
       // 上の2本が両方とも新人系なら、2本目を新人系でないいちばん強いものに替える（1日2本のうち新人系は1本）
       if (picked.length > 1 && isNew(picked[0].angle) && isNew(picked[1].angle)) {
         const other = cand.find((x) => !isNew(x.angle) && x.actress !== picked[0].actress);
         if (other) { const k = picked.findIndex((x) => x === other); if (k >= 0) picked.splice(k, 1); picked.splice(1, 0, other); if (!process.env.CARDS_ALL) picked.length = Math.min(picked.length, 3); }
       }
       const lastFirst = xLedger[prevDay]?.first;
-      if (picked.length > 1 && picked[0].angle === lastFirst && picked[1].angle !== lastFirst) [picked[0], picked[1]] = [picked[1], picked[0]];
+      if (picked.length > 1 && !isNew(picked[0].angle) && picked[0].angle === lastFirst && picked[1].angle !== lastFirst) [picked[0], picked[1]] = [picked[1], picked[0]];
       // 週間の発表がある月曜は夕方がその1本になるので、出るのは1本目だけ
       const weeklyDay = jid && diffDays(weeklyJoyu[jid].sunday, day) === 1;
       if (!xFixed[day]) xLedger[day] = { first: picked[0]?.angle ?? null, heroes: picked.slice(0, weeklyDay ? 1 : 2).map((x) => x.actress) };
