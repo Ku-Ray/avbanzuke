@@ -347,11 +347,21 @@ def cover(url):
     # 作品のパッケージ（商品メイン画像の大きい版 pl.jpg）。そのままの形で返す。取れなければ None
     if not PHOTO or not url or not url.startswith('https://pics.dmm.co.jp/') or 'now_printing' in url:
         return None
-    path = os.path.join(CACHE, url.rsplit('/', 1)[-1])
+    # 元の大きさ（表紙 2184px）は DMM の画像サーバー awsimgsrc から。取れなければ pics の 800px
+    path = os.path.join(CACHE, 'big_' + url.rsplit('/', 1)[-1])
     try:
         if not os.path.exists(path):
             os.makedirs(CACHE, exist_ok=True)
-            data = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=20).read()
+            data = None
+            for u in (url.replace('https://pics.dmm.co.jp/', 'https://awsimgsrc.dmm.co.jp/pics_dig/'), url):
+                try:
+                    data = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=20).read()
+                    Image.open(io.BytesIO(data)).verify()
+                    break
+                except Exception:
+                    data = None
+            if not data:
+                return None
             Image.open(io.BytesIO(data)).verify()
             open(path, 'wb').write(data)
         im = Image.open(path).convert('RGB')
@@ -543,8 +553,11 @@ def article(it):
     pack = cover(it.get('pack')) if layout == 'package' else None
     if layout == 'package' and not pack:
         layout = 'photo-left'
+    if layout == 'package' and not os.environ.get('CARD_FRAME'):
+        # 12-21 Ray「カード型でなくてもいい・ジャケット写真だけで」：パッケージそのものを1枚（大きさを変えるだけ）。情報は投稿の文に
+        return pack if pack.size[0] <= 1600 else pack.resize((1600, int(pack.size[1] * 1600 / pack.size[0])), Image.LANCZOS)  # X の画像は5MBまで（PNG で約3MBに収める）
     if layout == 'package':
-        # 右にパッケージを丸ごと（DMM の決まり：大きさを変えるだけ・切り抜き・文字の重ねはしない）。左に順位・顔・データ
+        # （CARD_FRAME=1 のとき）右にパッケージを丸ごと（DMM の決まり：大きさを変えるだけ・切り抜き・文字の重ねはしない）。左に順位・顔・データ
         bh = H - 158 - 14 - 22
         bw = int(bh * pack.size[0] / pack.size[1])
         if bw > W - 36 - 440:

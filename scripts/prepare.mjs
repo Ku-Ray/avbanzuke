@@ -831,7 +831,7 @@ const actressFacts = {};
         // A3 デビュー作の発売週（発売から7日以内・新作の番付で30位以内）
         for (const x of debs('shinsaku', (age) => age >= 0 && age <= 7).filter((x) => x.rank <= 30).slice(0, 2)) {
           const a = meta[x.cid].actresses[0], id = String(a.id), name = clean(a.name), age = diffDays(x.date, day), sp = pos(day, 'sogo', x.cid), was = pos(prevDay, 'shinsaku', x.cid);
-          if (!okPhoto(id)) continue;
+          if (!okPhoto(id) || !sp || sp > 100) continue; // 総合100位の外は出さない（12-21 Ray「選定が微妙」：人気の裏付けがある作品だけ）
           const when = age === 0 ? '発売初日' : `発売${age}日目`;
           const segs = [[`${name}、`, 'w'], [`デビュー作が${when}に新作${x.rank}位`, 'y']];
           const move = was && was > x.rank ? `${yest}の${was}位から順位を上げた。` : '';
@@ -916,7 +916,11 @@ const actressFacts = {};
       // 同じ人は7日あける（総合1位を取った日だけ例外）／新人系があれば1本目に／同じ切り口を2日続けて1本目にしない。選んだ記録は台帳 x-posted.json に残す
       const isNew = (angle) => /^(rookie|debut)/.test(angle);
       const recent = new Set(Object.entries(xLedger).filter(([d]) => d < day && diffDays(d, day) <= 7).flatMap(([, v]) => v.heroes ?? []));
-      const cand = pool.filter((x) => !recent.has(x.actress) || x.angle === 'top' || x.angle === 'streak').sort((a, b) => b.score - a.score);
+      // 見た目で目を引く作品を選ぶ（12-21 Ray「可愛くないので誰も興味持たない」）：人妻・熟女系は出さない・美少女・アイドル系を上に
+      const genreOf = (x) => (meta[x.cid]?.genres ?? []).map((g) => g.name).join(' ');
+      const MATURE = /人妻|主婦|熟女|四十路|五十路|六十路|おばさん|義母|母親|ぽっちゃり/, CUTE = /美少女|アイドル|芸能人|清楚|美乳|スレンダー/;
+      for (const x of pool) if (CUTE.test(genreOf(x))) x.score += 25;
+      const cand = pool.filter((x) => (!recent.has(x.actress) || x.angle === 'top' || x.angle === 'streak') && !MATURE.test(genreOf(x))).sort((a, b) => b.score - a.score);
       console.log(`prepare: 記事型の候補 ${day} ${[...new Set(pool.map((x) => x.angle))].map((a) => `${a} ${pool.filter((x) => x.angle === a).length}`).join('・') || 'なし'}`);
       const picked = [];
       for (const item of [...cand.filter((x, i) => cand.findIndex((y) => y.angle === x.angle) === i), ...cand]) {
