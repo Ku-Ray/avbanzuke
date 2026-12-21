@@ -343,6 +343,23 @@ def big(url, size):
     return im
 
 
+def cover(url):
+    # 作品のパッケージ（商品メイン画像の大きい版 pl.jpg）。そのままの形で返す。取れなければ None
+    if not PHOTO or not url or not url.startswith('https://pics.dmm.co.jp/') or 'now_printing' in url:
+        return None
+    path = os.path.join(CACHE, url.rsplit('/', 1)[-1])
+    try:
+        if not os.path.exists(path):
+            os.makedirs(CACHE, exist_ok=True)
+            data = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=20).read()
+            Image.open(io.BytesIO(data)).verify()
+            open(path, 'wb').write(data)
+        im = Image.open(path).convert('RGB')
+        return im if im.size[0] >= 400 else None
+    except Exception:
+        return None
+
+
 def person(im, d, url, x, y, size, name, label_h, badge=None, frame=WHITE):
     # 写真＋下に黒い名前の札＋左上に順位の丸い札
     d.rectangle([x - 5, y - 5, x + size + 4, y + size + 4], fill=frame)
@@ -523,7 +540,31 @@ def article(it):
     if layout == 'lineup' and len(it.get('lineup') or []) < 4:
         layout = 'photo-left'
     hero = it['hero']
-    if layout == 'photo-right':
+    pack = cover(it.get('pack')) if layout == 'package' else None
+    if layout == 'package' and not pack:
+        layout = 'photo-left'
+    if layout == 'package':
+        # 右にパッケージを丸ごと（DMM の決まり：大きさを変えるだけ・切り抜き・文字の重ねはしない）。左に順位・顔・データ
+        bh = H - 158 - 14 - 22
+        bw = int(bh * pack.size[0] / pack.size[1])
+        if bw > W - 36 - 440:
+            bw = W - 36 - 440
+            bh = int(bw * pack.size[1] / pack.size[0])
+        px, py = W - 24 - bw, 158 + 14
+        _im.paste(pack.resize((bw * S, bh * S), Image.LANCZOS), (px * S, py * S))
+        x0, right = 36, px - 28
+        sub = 52
+        while sub > 30 and sum(d.tw(t, (sub, 900)) for t, _ in it['sub']) > right - x0:
+            sub -= 2
+        parts(d, x0, 178 + (52 - sub) * 0.5, it['sub'], sub)
+        kick = it.get('kicker') or ''
+        if kick:
+            f, s = afit(d, kick, 28, right - x0, 900)
+            d.text((x0, 246), kick, f, fill=ARED)
+        person(_im, d, hero.get('image'), x0, 300, 180, hero['name'], 36, badge=None)
+        a_rows(d, it, x0, 504, right)
+        d.text((x0, H - 20), SOURCE, (11, 600), fill=(150, 150, 150))
+    elif layout == 'photo-right':
         d.rectangle([W - 396, 158, W, H], fill=PINK)
         person(_im, d, hero.get('image'), W - 360, 180, 324, hero['name'], 54, badge=hero.get('badge'))
         a_rows(d, it, W - 360, 524, W - 36 + 10)
