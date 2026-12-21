@@ -1,6 +1,22 @@
 // Worker：/api/* だけ動く（それ以外の静的ページはスクリプトを通らない＝wrangler.jsonc の run_worker_first）
+// 定時（wrangler.jsonc の triggers）：12:10・18:10（日本時間）に X へ投稿（src/x-post.js）。鍵は Worker の secret（X_CLIENT_ID / X_CLIENT_SECRET）
 // POST /api/request：削除・訂正の依頼を KV（REQUESTS）に保存して /contact?sent=1 に戻す。読むのは scripts/requests.mjs
+import { postX } from './x-post.js';
+
+const SLOT = { '10 3 * * *': 'noon', '10 9 * * *': 'evening' };
+
 export default {
+  async scheduled(event, env, ctx) {
+    const slot = SLOT[event.cron];
+    if (!slot || !env.X_CLIENT_ID) return;
+    ctx.waitUntil(postX(slot, {
+      getAsset: (path) => env.ASSETS.fetch(new Request(`https://avbanzuke.com${path}`)),
+      kvGet: (key) => env.REQUESTS.get(key),
+      kvPut: (key, value, opts) => env.REQUESTS.put(key, value, opts),
+      clientId: env.X_CLIENT_ID,
+      clientSecret: env.X_CLIENT_SECRET,
+    }));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/request' && request.method === 'POST') {
