@@ -24,7 +24,8 @@ for (const work of [...Object.values(model.works), ...Object.values(model.latest
 }
 const apiList = [...apiTexts].filter((text) => text && text.length >= 2).sort((a, b) => b.length - a.length);
 const PLAIN_HOSTS = new Set(['video.dmm.co.jp', 'www.dmm.co.jp']);
-const ALLOWED_LINK_HOSTS = new Set(['al.fanza.co.jp', 'affiliate.dmm.com', ...(affiliateId ? [] : PLAIN_HOSTS)]);
+// go.septaent.com＝ライブ配信の広告枠（提携先）。作品・女優の情報は渡さない
+const ALLOWED_LINK_HOSTS = new Set(['al.fanza.co.jp', 'affiliate.dmm.com', 'go.septaent.com', ...(affiliateId ? [] : PLAIN_HOSTS)]);
 let failed = 0;
 let checked = 0;
 for (const file of htmlFiles(DIST)) {
@@ -48,7 +49,7 @@ for (const file of htmlFiles(DIST)) {
     const id = url.searchParams.get('af_id');
     if (url.hostname === 'al.fanza.co.jp' && id !== affiliateId) errors.push(`広告リンクの ID が site.json と違う：${id}`);
     if (!affiliateId && id) errors.push(`サイト登録の前なのに af_id が付いている：${id}`);
-    if (url.hostname !== 'affiliate.dmm.com' && !/rel="sponsored nofollow noopener"/.test(tag)) errors.push('FANZA へのリンクの rel がない');
+    if (url.hostname !== 'affiliate.dmm.com' && !/rel="sponsored nofollow noopener"/.test(tag)) errors.push('広告リンクの rel がない');
   }
   for (const [, src] of html.matchAll(/data-src="([^"]+)"/g)) {
     const url = new URL(src.replace(/&amp;/g, '&'));

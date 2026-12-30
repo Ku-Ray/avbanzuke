@@ -103,6 +103,14 @@ const NAV = [
     <main class="wrap main">
       <slot />
     </main>
+    {SITE.live && (
+      <aside class="wrap live-slot" data-live-slot data-uid={SITE.live.userId} data-campaign={SITE.live.campaign} data-widget={SITE.live.widget ? '1' : '0'} aria-label="広告">
+        <p class="live-slot__label">PR｜ライブ配信（提携サイト）</p>
+        <p class="live-slot__lead" data-live-lead>登録なしで、いま配信中のライブを無料で見られます。</p>
+        <div class="live-slot__frame" data-live-frame></div>
+        <a class="live-slot__btn" href={`https://go.septaent.com/?userId=${SITE.live.userId}&campaignId=${SITE.live.campaign}&sourceId=button`} rel="sponsored nofollow noopener" target="_blank" data-live-click>ライブ配信を無料で見る</a>
+      </aside>
+    )}
     <footer class="site-footer">
       <div class="wrap">
         <p class="site-footer__pr">PR｜当サイトはアフィリエイト広告を利用しています。作品の購入・視聴はFANZA（DMM）のサイトで行います。</p>
@@ -154,10 +162,41 @@ const NAV = [
             if (typeof gtag === 'function') gtag('event', 'sample_play', { page_type: document.body.dataset.pageType, ab_sample: document.body.dataset.abSample || '', work_cid: location.pathname.split('/')[2] || '' });
           }
           var a = event.target.closest && event.target.closest('a[rel~="sponsored"]');
-          if (a && typeof gtag === 'function') {
+          if (a && a.hasAttribute('data-live-click')) {
+            if (typeof gtag === 'function') gtag('event', 'live_click', { page_type: document.body.dataset.pageType, placement: 'ボタン', transport_type: 'beacon' });
+          } else if (a && typeof gtag === 'function') {
             gtag('event', 'fanza_click', { page_type: document.body.dataset.pageType, ab_sample: document.body.dataset.abSample || '', placement: a.dataset.place || 'その他', work_cid: a.dataset.cid || '', transport_type: 'beacon' });
           }
         }, true);
+        // ライブ配信の広告枠：画面に近づいたら提携先の公式の部品を読み込む（最初の HTML には埋め込みを入れない）
+        var slot = document.querySelector('[data-live-slot]');
+        if (slot && 'IntersectionObserver' in window) {
+          var zh = /^zh/i.test(navigator.language || '');
+          if (zh) {
+            slot.querySelector('.live-slot__label').textContent = 'PR｜直播（合作网站）';
+            slot.querySelector('[data-live-lead]').textContent = '无需注册，可免费观看正在进行的直播。';
+            slot.querySelector('[data-live-click]').textContent = '免费观看直播';
+          }
+          var io = new IntersectionObserver(function (entries) {
+            if (!entries.some(function (e) { return e.isIntersecting; })) return;
+            io.disconnect();
+            if (typeof gtag === 'function') gtag('event', 'live_view', { page_type: document.body.dataset.pageType, lang: zh ? 'zh' : 'other' });
+            if (slot.dataset.widget !== '1') return;
+            var box = slot.querySelector('[data-live-frame]');
+            var w = box.clientWidth;
+            // 部品は枠の高さいっぱいに並ぶ（1枚の幅は最大 約230px）。狭い画面は縦に2枚、広い画面は横1列
+            var sp = w < 560;
+            var cols = sp ? 1 : Math.max(2, Math.floor(w / 232));
+            var rows = sp ? 2 : 1;
+            var frame = document.createElement('iframe');
+            frame.src = 'https://creative.septaent.com/widgets/v4/Universal?userId=' + slot.dataset.uid + '&campaignId=' + slot.dataset.campaign + '&sourceId=' + encodeURIComponent((location.pathname.split('/')[1] || 'top').replace(/\.html$/, '')) + '&tag=girls&gridRows=' + rows + '&gridColumns=' + cols + '&limit=' + (rows * cols) + '&hideTitle=1&hideButton=1';
+            frame.title = 'ライブ配信';
+            frame.loading = 'lazy';
+            frame.style.height = (sp ? Math.round(w * 0.6) * 2 : 200) + 'px';
+            box.appendChild(frame);
+          }, { rootMargin: '0px' });
+          io.observe(slot);
+        }
       })();
     </script>
   </body>

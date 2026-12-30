@@ -520,3 +520,11 @@ section .score-pair > div > h3:first-child { margin-top: 28px; }
 .moves-list { margin: 0 0 12px; padding-left: 1.2em; font-size: 14px; }
 .nw-more { margin-top: 10px; }
 .nw-more summary { cursor: pointer; font-size: 14px; color: var(--sub); padding: 6px 0; }
+
+/* ライブ配信の広告枠（本文の下・フッターの上） */
+.live-slot { margin-top: 34px; margin-bottom: 30px; padding-top: 16px; border-top: 1px solid #e3e3e3; }
+.live-slot__label { font-size: 12px; color: var(--sub, #666); margin: 0 0 8px; }
+.live-slot__frame iframe { display: block; width: 100%; border: 0; }
+.live-slot__frame:empty { display: none; }
+.live-slot__lead { margin: 0 0 4px; font-size: 14px; text-align: center; }
+.live-slot__btn { display: block; margin: 10px auto 0; max-width: 420px; padding: 13px 16px; border-radius: 8px; background: #d6123c; color: #fff; font-weight: 700; text-align: center; text-decoration: none; }
