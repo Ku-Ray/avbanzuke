@@ -85,7 +85,7 @@ const lists = htmlFiles('dist').filter((f) => /^\/(banzuke|weekly|monthly)\//.te
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   const seen = [];
   for (const m of main.matchAll(/href="\/v\/([^"]+)"/g)) if (!seen.includes(m[1])) seen.push(m[1]);
-  return { path: pathOf(file), noindex: /<meta name="robots" content="noindex/.test(html), top: seen.slice(0, 30) };
+  return { path: pathOf(file), file, noindex: /<meta name="robots" content="noindex/.test(html), top: seen.slice(0, 30) };
 }).filter((p) => p.top.length >= 20);
 let maxOrder = 0, orderPair = '';
 const tooClose = [];
@@ -94,7 +94,20 @@ for (let i = 0; i < lists.length; i += 1) for (let j = i + 1; j < lists.length; 
   const near = a.top.filter((x, r) => { const s2 = b.top.indexOf(x); return s2 >= 0 && Math.abs(s2 - r) <= 2; }).length / a.top.length;
   if (a.noindex || b.noindex) continue;
   if (near > maxOrder) { maxOrder = near; orderPair = `${a.path} × ${b.path}`; }
-  if (near > MAX_ORDER) tooClose.push(`${a.path} × ${b.path}=${near.toFixed(2)}`);
+  if (near <= MAX_ORDER) continue;
+  // 12-30：月間番付が週間・毎日の番付と近すぎる日は、その月間番付だけ検索に出さない（毎日の更新は止めない）。月間どうし・月間以外どうしは今まで通り止める
+  const monthly = [a, b].filter((p) => p.path.startsWith('/monthly/'));
+  if (monthly.length === 1) {
+    const page = monthly[0];
+    const html = readFileSync(page.file, 'utf8');
+    const next = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, '<meta name="robots" content="noindex, follow">');
+    if (next === html) { console.error(`originality: noindex に替えられない ${page.path}`); process.exit(1); }
+    writeFileSync(page.file, next);
+    page.noindex = true;
+    console.log(`originality: 並びが近いので検索に出さない ${page.path}（${a.path} × ${b.path}=${near.toFixed(2)}）`);
+    continue;
+  }
+  tooClose.push(`${a.path} × ${b.path}=${near.toFixed(2)}`);
 }
 console.log(`originality: 順位表 ${lists.length}（index ${lists.filter((p) => !p.noindex).length}）・並びの近さ 最大 ${maxOrder.toFixed(2)}（${orderPair}）`);
 if (tooClose.length) console.error(`originality: 並びが近すぎる順位表（index どうし）${tooClose.length}組（例 ${tooClose.slice(0, 5).join('・')}）`);
