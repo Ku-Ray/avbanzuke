@@ -100,6 +100,15 @@ const NAV = [
         {crumbs.map((crumb) => (<><span aria-hidden="true">›</span>{crumb.path ? <a href={crumb.path}>{crumb.name}</a> : <span>{crumb.name}</span>}</>))}
       </nav>
     )}
+    {SITE.live && (
+      <div class="wrap live-top" data-live-top hidden>
+        <a class="live-top__link" href={`https://go.septaent.com/?userId=${SITE.live.userId}&campaignId=${SITE.live.campaign}&sourceId=banner`} rel="sponsored nofollow noopener" target="_blank" data-live-click data-live-place="バナー">
+          <span class="live-top__badge"><i aria-hidden="true"></i>LIVE</span>
+          <span class="live-top__text"><b data-live-top-title>Live streams on air now</b><small data-live-top-sub>PR · Watch free, no sign-up</small></span>
+          <span class="live-top__go" aria-hidden="true">▶</span>
+        </a>
+      </div>
+    )}
     <main class="wrap main">
       <slot />
     </main>
@@ -163,11 +172,25 @@ const NAV = [
           }
           var a = event.target.closest && event.target.closest('a[rel~="sponsored"]');
           if (a && a.hasAttribute('data-live-click')) {
-            if (typeof gtag === 'function') gtag('event', 'live_click', { page_type: document.body.dataset.pageType, placement: 'ボタン', transport_type: 'beacon' });
+            if (typeof gtag === 'function') gtag('event', 'live_click', { page_type: document.body.dataset.pageType, placement: a.dataset.livePlace || 'ボタン', transport_type: 'beacon' });
           } else if (a && typeof gtag === 'function') {
             gtag('event', 'fanza_click', { page_type: document.body.dataset.pageType, ab_sample: document.body.dataset.abSample || '', placement: a.dataset.place || 'その他', work_cid: a.dataset.cid || '', transport_type: 'beacon' });
           }
         }, true);
+        // 海外からの訪問（時刻の設定が日本でなく、言語も日本語でない）にだけ、本文の上にライブ配信の帯を出す
+        var top = document.querySelector('[data-live-top]');
+        if (top) {
+          var tz = '';
+          try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+          var lang = navigator.language || '';
+          if (tz !== 'Asia/Tokyo' && !/^ja/i.test(lang)) {
+            var kind = /^zh-(tw|hk|mo|hant)/i.test(lang) ? 'zh-hant' : /^zh/i.test(lang) ? 'zh-hans' : 'en';
+            if (kind === 'zh-hans') { top.querySelector('[data-live-top-title]').textContent = '正在直播中'; top.querySelector('[data-live-top-sub]').textContent = 'PR · 无需注册，免费观看'; }
+            if (kind === 'zh-hant') { top.querySelector('[data-live-top-title]').textContent = '正在直播中'; top.querySelector('[data-live-top-sub]').textContent = 'PR · 無需註冊，免費觀看'; }
+            top.hidden = false;
+            if (typeof gtag === 'function') gtag('event', 'live_view', { page_type: document.body.dataset.pageType, lang: kind, placement: 'バナー' });
+          }
+        }
         // ライブ配信の広告枠：画面に近づいたら提携先の公式の部品を読み込む（最初の HTML には埋め込みを入れない）
         var slot = document.querySelector('[data-live-slot]');
         if (slot && 'IntersectionObserver' in window) {

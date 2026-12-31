@@ -528,3 +528,16 @@ section .score-pair > div > h3:first-child { margin-top: 28px; }
 .live-slot__frame:empty { display: none; }
 .live-slot__lead { margin: 0 0 4px; font-size: 14px; text-align: center; }
 .live-slot__btn { display: block; margin: 10px auto 0; max-width: 420px; padding: 13px 16px; border-radius: 8px; background: #d6123c; color: #fff; font-weight: 700; text-align: center; text-decoration: none; }
+
+/* 海外からの訪問にだけ出す、本文の上のライブ配信の帯 */
+.live-top[hidden] { display: none; }
+.live-top { margin-top: 10px; margin-bottom: 10px; }
+.live-top__link { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 10px; background: linear-gradient(90deg, #17171c, #3a0d1a); color: #fff; text-decoration: none; }
+.live-top__badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 4px; background: #e0143f; font-size: 13px; font-weight: 800; letter-spacing: .06em; flex: none; }
+.live-top__badge i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: live-top-blink 1.2s ease-in-out infinite; }
+.live-top__text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.35; }
+.live-top__text b { font-size: 17px; }
+.live-top__text small { font-size: 12px; opacity: .8; }
+.live-top__go { flex: none; width: 38px; height: 38px; border-radius: 50%; background: #fff; color: #e0143f; display: grid; place-items: center; font-size: 15px; }
+@keyframes live-top-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .live-top__badge i { animation: none; } }
